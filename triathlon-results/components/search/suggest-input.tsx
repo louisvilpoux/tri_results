@@ -17,6 +17,24 @@ import type { CourseHit, SuggestResponse, SuggestType } from "@/types/search";
 const DEBOUNCE_MS = 250;
 const MIN_LENGTH = 2;
 
+/**
+ * Suggestions déjà reçues, par adresse de requête : partagées par tous les champs (en-tête,
+ * accueil, page /search, filtres des listes) et conservées d'une page à l'autre, pour qu'une
+ * recherche déjà faite s'affiche tout de suite, sans nouvel appel à l'API. Les plus anciennes
+ * sont oubliées au-delà de CACHE_SIZE.
+ */
+const CACHE_SIZE = 100;
+const suggestCache = new Map<string, SuggestResponse>();
+
+function rememberSuggestions(url: string, response: SuggestResponse): void {
+  suggestCache.delete(url);
+  suggestCache.set(url, response);
+  if (suggestCache.size > CACHE_SIZE) {
+    const oldest = suggestCache.keys().next().value;
+    if (oldest !== undefined) suggestCache.delete(oldest);
+  }
+}
+
 interface SuggestInputProps {
   /** Suggestions demandées : tout (recherche globale), athlètes, courses ou clubs (listes). */
   type: SuggestType;
@@ -97,20 +115,24 @@ export function SuggestInput({
   const filterParams = new URLSearchParams(
     Object.entries(filters ?? {}).filter((entry): entry is [string, string] => !!entry[1])
   ).toString();
+  const params = new URLSearchParams(filterParams);
+  params.set("q", query);
+  params.set("type", type);
+  const suggestUrl = `/api/suggest?${params}`;
+  const cached = enabled ? suggestCache.get(suggestUrl) : undefined;
 
-  // Une requête par pause dans la frappe ; la précédente est annulée, pour qu'une réponse
-  // ancienne ne remplace jamais une plus récente.
+  // Une requête par pause dans la frappe, sauf si la réponse est déjà en cache ; la précédente
+  // est annulée, pour qu'une réponse ancienne ne remplace jamais une plus récente.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || suggestCache.has(suggestUrl)) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams(filterParams);
-        params.set("q", query);
-        params.set("type", type);
-        const response = await fetch(`/api/suggest?${params}`, { signal: controller.signal });
+        const response = await fetch(suggestUrl, { signal: controller.signal });
         if (!response.ok) return;
-        setSuggestions((await response.json()) as SuggestResponse);
+        const data = (await response.json()) as SuggestResponse;
+        rememberSuggestions(suggestUrl, data);
+        setSuggestions(data);
         setActive(-1);
       } catch {
         // requête annulée ou API indisponible : le champ reste un champ ordinaire
@@ -120,9 +142,10 @@ export function SuggestInput({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, enabled, type, filterParams]);
+  }, [enabled, suggestUrl]);
 
-  const current = enabled && suggestions !== null ? suggestions : null;
+  // réponse en cache sinon, en attendant la nouvelle, les dernières suggestions reçues
+  const current = enabled ? (cached ?? suggestions) : null;
   const words = searchWords(query);
   const athletes = current?.athletes ?? [];
   const clubs = current?.clubs ?? [];
