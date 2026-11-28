@@ -504,9 +504,11 @@ Réalisés
     - **Page `/duel?a=…&b=…`** (`app/duel/page.tsx`, `components/duel/duel-view.tsx`, non indexée, partageable).
       En-tête « A 3 – 0 B » (victoires), courses en commun et écart médian au total ; **Par segment** : combien de
       fois chacun a été le plus rapide (natation, T1, vélo, T2, course à pied ; course 1, vélo, course 2 en
-      duathlon) et écart médian ; **Courses communes**, la plus récente d'abord : place et temps de chacun,
-      vainqueur (trophée), écart, segment décisif (plus grand écart) et puces par segment de la couleur du plus
-      rapide (A orange, B bleu). « Inverser » échange A et B. Sans B : rivaux habituels de A et recherche d'un
+      duathlon) et écart médian ; **Courses communes**, la plus récente d'abord : tableau avec, pour chacun, la
+      place, le temps de chaque segment publié pour l'un des deux (natation, T1, vélo, T2, course à pied ; course
+      1, vélo, course 2 en duathlon) et le total, le plus rapide de chaque colonne en gras (28/11/2026) ; sur
+      mobile, le tableau défile et la colonne des noms reste figée. Puis vainqueur (trophée), écart, segment
+      décisif (plus grand écart) et puces d'écart par segment de la couleur du plus rapide (A orange, B bleu). « Inverser » échange A et B. Sans B : rivaux habituels de A et recherche d'un
       rival ; sans A : profil de « Mon suivi », sinon choix du premier athlète.
     - **Onglet « Duels »** du profil (`?vue=duels`) : recherche d'un rival et rivaux habituels
       (`components/duel/rival-list.tsx`, bilan « 2 – 1 sur 3 courses communes »). Sur mobile, « Progression »

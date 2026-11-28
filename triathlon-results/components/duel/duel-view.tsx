@@ -4,7 +4,7 @@ import { ArrowLeftRight, Trophy } from "lucide-react";
 import { duelHref } from "@/components/duel/rival-list";
 import { SwimCancelledBadge } from "@/components/shared/swim-cancelled-badge";
 import { capitalize, formatOrdinal, formatShortDate } from "@/lib/format";
-import { formatGap } from "@/lib/time";
+import { formatGap, toSeconds } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { Duel, DuelCourse, DuelSide } from "@/types/duel";
 
@@ -13,6 +13,18 @@ const SIDE_STYLES: Record<DuelSide, { text: string; bg: string; light: string }>
   a: { text: "text-[#FC6B32]", bg: "bg-[#FC6B32]", light: "bg-orange-50" },
   b: { text: "text-sky-600", bg: "bg-sky-600", light: "bg-sky-50" },
 };
+
+// Colonnes des temps par segment, dans l'ordre de la course (clés de l'API, duel_course) ;
+// libellés courts pour que le tableau tienne sur mobile.
+const SEGMENT_COLUMNS: { key: string; label: string; title: string }[] = [
+  { key: "swim", label: "Nat.", title: "Natation" },
+  { key: "run1", label: "Course 1", title: "Course à pied 1" },
+  { key: "t1", label: "T1", title: "Transition 1" },
+  { key: "bike", label: "Vélo", title: "Vélo" },
+  { key: "t2", label: "T2", title: "Transition 2" },
+  { key: "run", label: "CàP", title: "Course à pied" },
+  { key: "run2", label: "Course 2", title: "Course à pied 2" },
+];
 
 /** Écart sans signe : « 3:38 », « 1:02:05 ». */
 function absoluteGap(gap: number): string {
@@ -213,39 +225,7 @@ function CourseCard({ course, names }: { course: DuelCourse; names: Record<DuelS
         </p>
       </div>
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        {(["a", "b"] as const).map((side) => {
-          const result = course[side];
-          return (
-            <div
-              key={side}
-              className={cn(
-                "flex items-center justify-between gap-3 rounded-lg px-3 py-2",
-                winner === side ? SIDE_STYLES[side].light : "bg-gray-50"
-              )}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <Dot side={side} />
-                <span className="truncate text-sm font-semibold text-[#17202E]">{names[side]}</span>
-                {winner === side && (
-                  <Trophy size={14} aria-label="Vainqueur" className={SIDE_STYLES[side].text} />
-                )}
-              </span>
-              <span className="shrink-0 text-right text-sm tabular-nums">
-                <span className="font-bold text-[#17202E]">
-                  {result.clt !== null ? formatOrdinal(result.clt) : "NC"}
-                </span>
-                <span className="ml-2 font-mono text-gray-600">{result.total ?? "—"}</span>
-                {result.temps_suspect && (
-                  <span className="ml-1 text-xs text-amber-700" title="Temps signalé comme suspect">
-                    ?
-                  </span>
-                )}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <ResultsTable course={course} names={names} />
 
       <p className="mt-3 text-sm text-gray-600">
         {winner === null ? (
@@ -298,5 +278,118 @@ function CourseCard({ course, names }: { course: DuelCourse; names: Record<DuelS
         </ul>
       )}
     </li>
+  );
+}
+
+/**
+ * Place, temps de chaque segment et temps total des deux athlètes sur une course commune. Seuls
+ * les segments publiés pour l'un des deux sont affichés ; le plus rapide de chaque colonne est en
+ * gras, de sa couleur.
+ */
+function ResultsTable({ course, names }: { course: DuelCourse; names: Record<DuelSide, string> }) {
+  const columns = SEGMENT_COLUMNS.filter(
+    (column) => column.key in course.a.segments || column.key in course.b.segments
+  );
+  // le plus rapide d'un temps (segment ou total) : seulement si les deux temps sont connus
+  const faster = (timeA: string | undefined | null, timeB: string | undefined | null) => {
+    const a = toSeconds(timeA);
+    const b = toSeconds(timeB);
+    return a === null || b === null || a === b ? null : a < b ? "a" : "b";
+  };
+  const totalFaster =
+    course.a.temps_suspect || course.b.temps_suspect
+      ? null
+      : faster(course.a.total, course.b.total);
+
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full min-w-max text-sm tabular-nums">
+        <thead>
+          <tr className="text-xs text-gray-500">
+            <th scope="col" className="sticky left-0 z-10 bg-white py-1 pr-3 text-left font-semibold">
+              <span className="sr-only">Athlète</span>
+            </th>
+            <th scope="col" className="px-2 py-1 text-right font-semibold">
+              Place
+            </th>
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                scope="col"
+                title={column.title}
+                className="px-2 py-1 text-right font-semibold"
+              >
+                {column.label}
+              </th>
+            ))}
+            <th scope="col" className="py-1 pl-2 text-right font-semibold">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {(["a", "b"] as const).map((side) => {
+            const result = course[side];
+            const isWinner = course.vainqueur === side;
+            return (
+              <tr key={side} className={isWinner ? SIDE_STYLES[side].light : undefined}>
+                {/* nom figé à gauche quand le tableau défile (mobile) */}
+                <th
+                  scope="row"
+                  className={cn(
+                    "sticky left-0 z-10 max-w-32 rounded-l-lg py-2 pr-3 pl-2 text-left sm:max-w-44",
+                    isWinner ? SIDE_STYLES[side].light : "bg-white"
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <Dot side={side} />
+                    <span className="truncate font-semibold text-[#17202E]">{names[side]}</span>
+                    {isWinner && (
+                      <Trophy
+                        size={14}
+                        aria-label="Vainqueur"
+                        className={cn("shrink-0", SIDE_STYLES[side].text)}
+                      />
+                    )}
+                  </span>
+                </th>
+                <td className="px-2 py-2 text-right font-bold text-[#17202E]">
+                  {result.clt !== null ? formatOrdinal(result.clt) : "NC"}
+                </td>
+                {columns.map((column) => {
+                  const time = result.segments[column.key];
+                  const best =
+                    faster(course.a.segments[column.key], course.b.segments[column.key]) === side;
+                  return (
+                    <td
+                      key={column.key}
+                      className={cn(
+                        "px-2 py-2 text-right font-mono",
+                        best ? cn("font-bold", SIDE_STYLES[side].text) : "text-gray-600"
+                      )}
+                    >
+                      {time ?? "—"}
+                    </td>
+                  );
+                })}
+                <td
+                  className={cn(
+                    "rounded-r-lg py-2 pr-2 pl-2 text-right font-mono",
+                    totalFaster === side ? "font-bold text-[#17202E]" : "text-gray-600"
+                  )}
+                >
+                  {result.total ?? "—"}
+                  {result.temps_suspect && (
+                    <span className="ml-1 text-xs text-amber-700" title="Temps signalé comme suspect">
+                      ?
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
