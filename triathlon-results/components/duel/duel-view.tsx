@@ -157,11 +157,10 @@ function SegmentSummary({ duel, names }: { duel: Duel; names: Record<DuelSide, s
           {duel.segments.map((segment) => {
             const total = segment.plus_rapide_a + segment.plus_rapide_b;
             const share = total > 0 ? (segment.plus_rapide_a / total) * 100 : 50;
-            const leader = segment.ecart_median !== null ? fasterSide(segment.ecart_median) : null;
             return (
               <li
                 key={segment.key}
-                className="grid grid-cols-[6.5rem_1fr] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[9rem_1fr_14rem]"
+                className="grid grid-cols-[6.5rem_1fr] items-center gap-x-4 px-4 py-3 sm:grid-cols-[9rem_1fr]"
               >
                 <span className="text-sm font-bold text-[#17202E]">{segment.label}</span>
                 <span className="flex items-center gap-2 text-xs tabular-nums text-gray-500">
@@ -180,26 +179,14 @@ function SegmentSummary({ duel, names }: { duel: Duel; names: Record<DuelSide, s
                   </span>
                   <span className={SIDE_STYLES.b.text}>{segment.plus_rapide_b}</span>
                 </span>
-                <span className="col-start-2 text-xs text-gray-500 sm:col-start-3 sm:text-right">
-                  {leader ? (
-                    <>
-                      <span className={cn("font-semibold", SIDE_STYLES[leader].text)}>
-                        {names[leader]}
-                      </span>{" "}
-                      {absoluteGap(segment.ecart_median ?? 0)} plus vite (médiane)
-                    </>
-                  ) : (
-                    "Égalité (médiane)"
-                  )}
-                </span>
               </li>
             );
           })}
         </ul>
       </div>
       <p className="text-xs text-gray-500">
-        Nombre de courses où chacun a été le plus rapide sur le segment, puis l’écart médian. Les
-        segments ne sont comparés que si la source les publie pour les deux athlètes.
+        Nombre de courses où chacun a été le plus rapide sur le segment. Les segments ne sont
+        comparés que si la source les publie pour les deux athlètes.
       </p>
     </section>
   );

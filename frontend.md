@@ -504,7 +504,7 @@ Réalisés
     - **Page `/duel?a=…&b=…`** (`app/duel/page.tsx`, `components/duel/duel-view.tsx`, non indexée, partageable).
       En-tête « A 3 – 0 B » (victoires), courses en commun et écart médian au total ; **Par segment** : combien de
       fois chacun a été le plus rapide (natation, T1, vélo, T2, course à pied ; course 1, vélo, course 2 en
-      duathlon) et écart médian ; **Courses communes**, la plus récente d'abord : tableau avec, pour chacun, la
+      duathlon), sans écart médian (retiré le 28/11/2026 ; l'API le renvoie toujours) ; **Courses communes**, la plus récente d'abord : tableau avec, pour chacun, la
       place, le temps de chaque segment publié pour l'un des deux (natation, T1, vélo, T2, course à pied ; course
       1, vélo, course 2 en duathlon) et le total, le plus rapide de chaque colonne en gras (28/11/2026) ; sur
       mobile, le tableau défile et la colonne des noms reste figée. Puis vainqueur (trophée), écart, segment
