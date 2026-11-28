@@ -182,6 +182,10 @@ ne change pas), et déclarer le domaine dans Umami.
 
 ## Mettre à jour
 
+- **Branches** : `main` est la branche de production (ce qui tourne sur le VPS), `dev` la branche
+  de travail en local. On développe et on committe sur `dev` ; pour mettre en production, on
+  fusionne `dev` dans `main` puis on pousse `main` :
+  `git switch main && git merge dev && git push && git switch dev`.
 - **Code** : un push sur `main` redéploie l'API et le front (webhook GitHub de Coolify). Pour ne
   redéployer que ce qui a changé, Watch Paths (onglet General) : `api/**` pour l'API,
   `triathlon-results/**` pour le front. Le nouveau

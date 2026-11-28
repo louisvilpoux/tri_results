@@ -43,6 +43,10 @@
 
 ## Workflow
 
+Branches : `main` = production (un push redéploie le site), `dev` = travail en local.
+Développer et committer sur `dev` ; ne fusionner dans `main` et ne pousser `main` que sur demande
+(voir `deploiement.md`, « Mettre à jour »).
+
 Avant chaque développement :
 1. Comprendre le besoin.
 2. Explorer les fichiers concernés.
