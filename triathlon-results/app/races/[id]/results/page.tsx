@@ -8,6 +8,7 @@ import { MySimulationProvider } from "@/components/results/my-simulation";
 import { RaceInsights } from "@/components/results/race-insights";
 import { ResultsFilters } from "@/components/results/results-filters";
 import { ResultsTable } from "@/components/results/results-table";
+import { PlanRaceButton } from "@/components/suivi/plan-race-button";
 import { PaginationBar } from "@/components/shared/pagination-bar";
 import { ApiError, getRace, getRaceCategories, getRaceResults, getRaceStats } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -20,6 +21,7 @@ import {
 import { raceResultsMetadata } from "@/lib/seo";
 import { SWIM_CANCELLED_MESSAGE } from "@/lib/swim-cancelled";
 import { redirectOrNotFound } from "@/lib/redirections";
+import { readSuivi } from "@/lib/suivi";
 import type { Race } from "@/types/race";
 import { DISCIPLINES_WITHOUT_SPLITS } from "@/types/result";
 import {
@@ -101,6 +103,8 @@ export default async function RaceResultsPage({ params, searchParams }: PageProp
   }
 
   const { race, categories, results, stats } = data;
+  // courses à venir de « Mon suivi » (cookie) : bouton « Je la cours »
+  const { planned } = await readSuivi();
   const { items, pagination } = results;
   const filtered = hasActiveFilters(query);
   // Aucun temps total publié par la source : la page liste les participants, sans classement.
@@ -153,6 +157,14 @@ export default async function RaceResultsPage({ params, searchParams }: PageProp
                   {race.lieu_epreuve}
                 </span>
               )}
+            </div>
+
+            <div className="mt-5">
+              <PlanRaceButton
+                raceId={race.id}
+                planned={planned.some((plannedRace) => plannedRace.id === race.id)}
+                dark
+              />
             </div>
           </div>
 

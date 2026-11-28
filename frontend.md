@@ -470,6 +470,50 @@ Réalisés
       dans la console du serveur Next ; en production, la route répond 503 et le formulaire affiche
       « Envoi indisponible ».
     - Pas de stockage en base : la publication des données remplace les tables de production en bloc.
+- Mon suivi et Duel (28/11/2026, F8, F12 et F13 du retour utilisateur du 25/11/2026) :
+    - **Sans compte** : le profil choisi, les courses à venir et les résultats déjà vus sont gardés dans
+      des cookies du site, sur l'appareil (`lib/suivi.ts`) ; rien n'est stocké sur le serveur. `ranked_moi`
+      (id d'athlète) et `ranked_prevues` (JSON : id d'épreuve, jour d'ajout, date prévue facultative, 30 au
+      plus) sont `httpOnly` et écrits par les actions serveur de `app/moi/actions.ts` (formulaires, marchent
+      sans JavaScript) ; `ranked_vus` (ids d'épreuves séparés par des points, 100 au plus) est écrit par le
+      navigateur (`components/suivi/mark-seen.tsx`) : écrit par une action, il ferait rendre à nouveau la page
+      et retirerait tout de suite les badges « Nouveau ». Durée : un an. Limite : un appareil à la fois.
+    - **« C'est moi »** (`components/suivi/its-me-button.tsx`) dans la barre du haut du profil athlète ; sur le
+      profil déjà choisi, il devient « Mon suivi ».
+    - **Page `/moi`** (« Mon suivi » dans l'en-tête, « Suivi » sur mobile ; non indexée). Sans profil :
+      « Qui es-tu ? », suggestions d'athlètes qui mènent à `/moi?choisir={id}`, confirmation « C'est bien
+      toi ? », puis cookie. Avec un profil : en-tête (nom, club, nombre de nouveaux résultats, « Ce n'est pas
+      moi »), puis
+        - **Courses à venir** (`components/suivi/upcoming-courses.tsx`, `GET /athletes/{id}/a-venir`). Aucune
+          source ne publie de calendrier : chaque course est décrite par sa **dernière édition** (date, lieu,
+          classés, vainqueur, médiane) et par le dernier temps de l'athlète ici, ou à défaut sur ce format.
+          Bouton « Et moi ? avec 01:28:24 » : classement de la dernière édition avec `moi_total` pré-rempli.
+          Courses **déclarées** : bouton « Je la cours » (`components/suivi/plan-race-button.tsx`) dans
+          l'en-tête du classement d'une épreuve, ou sur une course estimée ; date prévue modifiable, « Retirer ».
+          Quand un résultat de l'athlète sur cette course paraît après le jour d'ajout, la carte passe en tête
+          avec « Résultat publié ». Deux éditions d'une même course ajoutées ne font qu'une carte. Courses
+          **estimées** : courses de l'athlète faites lors des trois dernières saisons de la course, prochaine
+          édition supposée un an après la dernière (« Probablement en septembre 2027 · estimation »), avec la
+          mention que la date réelle n'est pas connue.
+        - **Mes derniers résultats** (10 plus récents, `components/suivi/recent-results.tsx`) : place sur les
+          classés, top %, badge « Nouveau » pour les épreuves absentes de `ranked_vus` (aucun à la première
+          visite). Un résultat ancien publié tard (nouvelle source) n'est vu que s'il est parmi les 10 plus
+          récents par date de course.
+        - **Mes rivaux** (6), lien « Comparer avec un autre athlète ».
+      Pas d'alerte par e-mail (F13) : il faudrait stocker des adresses côté serveur.
+    - **Page `/duel?a=…&b=…`** (`app/duel/page.tsx`, `components/duel/duel-view.tsx`, non indexée, partageable).
+      En-tête « A 3 – 0 B » (victoires), courses en commun et écart médian au total ; **Par segment** : combien de
+      fois chacun a été le plus rapide (natation, T1, vélo, T2, course à pied ; course 1, vélo, course 2 en
+      duathlon) et écart médian ; **Courses communes**, la plus récente d'abord : place et temps de chacun,
+      vainqueur (trophée), écart, segment décisif (plus grand écart) et puces par segment de la couleur du plus
+      rapide (A orange, B bleu). « Inverser » échange A et B. Sans B : rivaux habituels de A et recherche d'un
+      rival ; sans A : profil de « Mon suivi », sinon choix du premier athlète.
+    - **Onglet « Duels »** du profil (`?vue=duels`) : recherche d'un rival et rivaux habituels
+      (`components/duel/rival-list.tsx`, bilan « 2 – 1 sur 3 courses communes »). Sur mobile, « Progression »
+      devient « Progr. » pour que les quatre onglets tiennent.
+    - Choix d'un athlète (`components/suivi/athlete-picker.tsx`) : `SuggestInput` a une option `athleteHref`
+      (« /duel?a=12&b={id} ») pour qu'une suggestion mène ailleurs qu'au profil ; Entrée sans suggestion, ou
+      sans JavaScript, envoie `q` à la page, qui liste les athlètes trouvés (`athlete-choices.tsx`).
 
 En cours :
 - rien.

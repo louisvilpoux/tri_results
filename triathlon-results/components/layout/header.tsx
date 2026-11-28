@@ -3,9 +3,12 @@ import { Activity, Search } from "lucide-react";
 
 import { SearchForm } from "@/components/search/search-form";
 
-const navigation = [
+// shortLabel : libellé sur mobile, pour que la navigation tienne à côté du logo.
+const navigation: { label: string; shortLabel?: string; href: string }[] = [
   { label: "Courses", href: "/races" },
   { label: "Athlètes", href: "/athletes" },
+  // profil choisi par « C'est moi », courses à venir, rivaux (cookies, sans compte)
+  { label: "Mon suivi", shortLabel: "Suivi", href: "/moi" },
 ];
 
 export function Header() {
@@ -25,14 +28,21 @@ export function Header() {
         </Link>
 
         {/* Navigation */}
-        <nav className="flex items-center gap-4 sm:gap-8">
+        <nav className="flex items-center gap-3 sm:gap-8">
           {navigation.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm font-semibold text-gray-600 transition-colors hover:text-[#FC6B32]"
+              className="whitespace-nowrap text-sm font-semibold text-gray-600 transition-colors hover:text-[#FC6B32]"
             >
-              {item.label}
+              {item.shortLabel ? (
+                <>
+                  <span className="sm:hidden">{item.shortLabel}</span>
+                  <span className="hidden sm:inline">{item.label}</span>
+                </>
+              ) : (
+                item.label
+              )}
             </Link>
           ))}
         </nav>

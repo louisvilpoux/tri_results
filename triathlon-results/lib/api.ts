@@ -4,6 +4,8 @@ import type {
   AthleteResultsQuery,
   AthleteResultsResponse,
 } from "@/types/athlete";
+import type { Duel, RivalsResponse } from "@/types/duel";
+import type { UpcomingResponse } from "@/types/suivi";
 import type { Race, RaceEvent, RaceStats, RaceTimes, RaceTrends } from "@/types/race";
 import type {
   AthleteListResponse,
@@ -245,4 +247,26 @@ export function getAthleteResults(
   if (query.discipline) params.set("type_epreuve", query.discipline);
 
   return apiGet<AthleteResultsResponse>(`/athletes/${athleteId}/results`, params);
+}
+
+// Duel et suivi (pages /duel et /moi).
+
+/** Duel entre deux athlètes sur leurs épreuves communes (A = athleteId, B = otherId). */
+export function getDuel(athleteId: string, otherId: string): Promise<Duel> {
+  return apiGet<Duel>(`/athletes/${athleteId}/duel/${otherId}`);
+}
+
+/** Athlètes croisés le plus souvent, avec le bilan des places. */
+export function getRivals(athleteId: string, limit = 10): Promise<RivalsResponse> {
+  return apiGet<RivalsResponse>(
+    `/athletes/${athleteId}/rivaux`,
+    new URLSearchParams({ limit: String(limit) })
+  );
+}
+
+/** Courses à venir : déclarées (`plannedRaceIds`) et estimées. */
+export function getUpcoming(athleteId: string, plannedRaceIds: number[]): Promise<UpcomingResponse> {
+  const params = new URLSearchParams();
+  for (const raceId of plannedRaceIds) params.append("prevues", String(raceId));
+  return apiGet<UpcomingResponse>(`/athletes/${athleteId}/a-venir`, params);
 }

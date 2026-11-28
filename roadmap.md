@@ -8,8 +8,12 @@ v1.1
 v1.2
 
     - Profil public d’athlète
-    - Comparaison de performances
-    - Notifications
+    - Comparaison de performances : duel entre deux athlètes sur leurs courses communes (fait le
+      28/11/2026, page /duel)
+    - Suivi de ses résultats sans compte : « C'est moi », page /moi, courses à venir déclarées ou
+      estimées (fait le 28/11/2026)
+    - Notifications (alerte par e-mail d'un nouveau résultat : à faire, demande de stocker des adresses)
+    - Calendrier des courses à venir (F4) : demande une source de calendrier
 
 v2.0
     - API payante

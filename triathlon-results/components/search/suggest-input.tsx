@@ -40,6 +40,11 @@ interface SuggestInputProps {
   type: SuggestType;
   /** Nom du paramètre envoyé par le formulaire (`q` par défaut, `club` pour le champ Club). */
   name?: string;
+  /**
+   * Lien d'un athlète suggéré, « {id} » remplacé par son id (choix d'un rival :
+   * « /duel?a=12&b={id} ») ; par défaut, son profil.
+   */
+  athleteHref?: string;
   /** Filtres de la page gardés dans le lien d'un club suggéré (page Athlètes). */
   clubLinkFilters?: Record<string, string | null>;
   /** Appelé à chaque frappe (le champ Club suit ainsi les modifications du nom). */
@@ -85,6 +90,7 @@ interface Option {
 export function SuggestInput({
   type,
   name = "q",
+  athleteHref = "/athletes/{id}",
   clubLinkFilters,
   onValueChange,
   filters,
@@ -156,7 +162,7 @@ export function SuggestInput({
   const options: Option[] = [
     ...athletes.map((athlete, index) => ({
       group: groupTitle("Athlètes", index),
-      href: `/athletes/${athlete.id}`,
+      href: athleteHref.replace("{id}", String(athlete.id)),
       kind: "athlete" as const,
       content: (
         <SuggestionRow

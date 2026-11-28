@@ -1,4 +1,5 @@
 import math
+from datetime import date
 import re
 from collections import Counter
 from typing import Any, Literal
@@ -2103,3 +2104,546 @@ def sitemap_athletes(page: int, db: Session = Depends(get_db)) -> list[int]:
         raise HTTPException(status_code=404, detail="Page not found")
     query = athletes_with_profile().offset(page * SITEMAP_SIZE).limit(SITEMAP_SIZE)
     return list(db.scalars(query))
+
+
+# ----------------------
+# Duel entre deux athlètes (F12 du retour utilisateur du 25/11/2026)
+# ----------------------
+# Deux profils côte à côte sur les épreuves courues ensemble (même epreuve_id), résultats
+# individuels seulement : qui a gagné, de combien, et sur quel segment.
+
+# Segments comparés, transitions comprises : (clé, libellé, colonne). En duathlon, la colonne
+# natation contient la première course à pied (voir SEGMENTS_BY_DISCIPLINE).
+DUEL_SEGMENTS_BY_DISCIPLINE = {
+    "triathlon": [
+        ("swim", "Natation", "swim_time"),
+        ("t1", "T1", "t1_time"),
+        ("bike", "Vélo", "bike_time"),
+        ("t2", "T2", "t2_time"),
+        ("run", "Course à pied", "run_time"),
+    ],
+    "duathlon": [
+        ("run1", "Course 1", "swim_time"),
+        ("t1", "T1", "t1_time"),
+        ("bike", "Vélo", "bike_time"),
+        ("t2", "T2", "t2_time"),
+        ("run2", "Course 2", "run_time"),
+    ],
+}
+# Ordre du bilan par segment, toutes disciplines confondues.
+DUEL_SEGMENT_ORDER = ["swim", "run1", "t1", "bike", "t2", "run", "run2"]
+DUEL_SEGMENT_LABELS = {
+    key: label for segments in DUEL_SEGMENTS_BY_DISCIPLINE.values() for key, label, _ in segments
+}
+MIN_RIVAL_RACES = 2  # courses communes minimum pour être un rival habituel
+
+
+def duel_athlete(db: Session, athlete_id: int) -> dict[str, Any]:
+    """Nom, club et sexe d'un athlète du duel (404 s'il n'a aucun résultat individuel)."""
+    if not db.scalar(select(athlete_results(athlete_id).exists())):
+        raise HTTPException(status_code=404, detail="Athlete not found")
+    row = db.execute(
+        select(Athlete.nom, Athlete.club, Athlete.sexe)
+        .where(Athlete.unified_id == athlete_id)
+        .order_by(Athlete.id)
+        .limit(1)
+    ).first()
+    return {
+        "id": athlete_id,
+        "nom": " ".join(row.nom.split()) if row and row.nom else None,
+        "club": row.club if row else None,
+        "sexe": row.sexe if row and row.sexe in ("M", "F") else None,
+    }
+
+
+def duel_winner(result_a: Result, result_b: Result) -> Literal["a", "b"] | None:
+    """Vainqueur d'une course commune : la meilleure place officielle ; un classé bat un
+    non-classé ; deux non-classés ou deux places égales (deux classements dans l'épreuve) :
+    pas de vainqueur."""
+    rank_a = result_a.clt if is_valid_rank(result_a.clt) else None
+    rank_b = result_b.clt if is_valid_rank(result_b.clt) else None
+    if rank_a is None and rank_b is None:
+        return None
+    if rank_b is None or (rank_a is not None and rank_a < rank_b):
+        return "a"
+    if rank_a is None or rank_b < rank_a:
+        return "b"
+    return None
+
+
+def duel_time(result: Result, column: str) -> str | None:
+    """Temps valide d'une colonne, None sinon (format, 00:00:00, segments retirés)."""
+    if column != "total_time" and result.segments_retires:
+        return None
+    value = getattr(result, column)
+    return value if is_valid_time(value) else None
+
+
+def duel_gap(time_a: str | None, time_b: str | None) -> int | None:
+    """Écart en secondes, temps de A moins temps de B (négatif : A plus rapide)."""
+    if time_a is None or time_b is None:
+        return None
+    return time_to_seconds(time_a) - time_to_seconds(time_b)
+
+
+def duel_side(result: Result, segment_columns: list[tuple[str, str, str]]) -> dict[str, Any]:
+    """Place, temps total et segments d'un des deux athlètes sur une course commune."""
+    return {
+        "clt": result.clt if is_valid_rank(result.clt) else None,
+        "total": duel_time(result, "total_time"),
+        "temps_suspect": bool(result.temps_suspect),
+        "segments": {
+            key: time
+            for key, _, column in segment_columns
+            if (time := duel_time(result, column)) is not None
+        },
+    }
+
+
+def duel_course(
+    result_a: Result, result_b: Result, classes: int, swim_cancelled: bool
+) -> dict[str, Any]:
+    """Une course commune : places, vainqueur, écart au total et par segment."""
+    discipline = (result_a.type_epreuve or "").removeprefix("cross ")
+    segment_columns = DUEL_SEGMENTS_BY_DISCIPLINE.get(discipline, [])
+    side_a = duel_side(result_a, segment_columns)
+    side_b = duel_side(result_b, segment_columns)
+    # Un temps suspect (probable erreur de la source) ne donne pas d'écart.
+    suspect = side_a["temps_suspect"] or side_b["temps_suspect"]
+    segments = []
+    for key, label, _ in segment_columns:
+        gap = duel_gap(side_a["segments"].get(key), side_b["segments"].get(key))
+        if gap is not None and not suspect:
+            segments.append({"key": key, "label": label, "ecart": gap})
+    # segment où l'écart est le plus grand (transitions comprises)
+    decisive = max(segments, key=lambda segment: abs(segment["ecart"]), default=None)
+    return {
+        "race_id": result_a.epreuve_id,
+        "name_epreuve": result_a.name_epreuve,
+        "date": result_a.date_epreuve,
+        "year": result_a.year_epreuve,
+        "type_epreuve": result_a.type_epreuve,
+        "format_epreuve": result_a.format_epreuve,
+        "natation_annulee": swim_cancelled,
+        "classes": classes,
+        "a": side_a,
+        "b": side_b,
+        "vainqueur": duel_winner(result_a, result_b),
+        "ecart": None if suspect else duel_gap(side_a["total"], side_b["total"]),
+        "segments": segments,
+        "segment_decisif": decisive["key"] if decisive and decisive["ecart"] != 0 else None,
+    }
+
+
+def median_seconds(values: list[int]) -> int | None:
+    """Médiane (valeur du milieu, moyenne des deux du milieu arrondie), None si vide."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return round((ordered[middle - 1] + ordered[middle]) / 2)
+
+
+def duel_summary(courses: list[dict[str, Any]]) -> dict[str, Any]:
+    """Bilan du duel : victoires de chacun et écart médian au total."""
+    gaps = [course["ecart"] for course in courses if course["ecart"] is not None]
+    return {
+        "courses": len(courses),
+        "victoires_a": sum(1 for course in courses if course["vainqueur"] == "a"),
+        "victoires_b": sum(1 for course in courses if course["vainqueur"] == "b"),
+        "sans_vainqueur": sum(1 for course in courses if course["vainqueur"] is None),
+        "ecart_median": median_seconds(gaps),
+        "courses_avec_ecart": len(gaps),
+    }
+
+
+def duel_segment_summary(courses: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Par segment : combien de fois chacun a été plus rapide, et l'écart médian (A − B)."""
+    gaps_by_key: dict[str, list[int]] = {}
+    for course in courses:
+        for segment in course["segments"]:
+            gaps_by_key.setdefault(segment["key"], []).append(segment["ecart"])
+    return [
+        {
+            "key": key,
+            "label": DUEL_SEGMENT_LABELS[key],
+            "courses": len(gaps_by_key[key]),
+            "plus_rapide_a": sum(1 for gap in gaps_by_key[key] if gap < 0),
+            "plus_rapide_b": sum(1 for gap in gaps_by_key[key] if gap > 0),
+            "ecart_median": median_seconds(gaps_by_key[key]),
+        }
+        for key in DUEL_SEGMENT_ORDER
+        if key in gaps_by_key
+    ]
+
+
+@app.get("/athletes/{athlete_id}/duel/{other_id}")
+def get_duel(athlete_id: int, other_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Duel entre deux athlètes (A = athlete_id, B = other_id) sur leurs épreuves communes,
+    la plus récente d'abord. Écarts en secondes, temps de A moins temps de B."""
+    if athlete_id == other_id:
+        raise HTTPException(status_code=422, detail="Choose two different athletes")
+    athlete_a = duel_athlete(db, athlete_id)
+    athlete_b = duel_athlete(db, other_id)
+
+    result_a = aliased(Result, athlete_results(athlete_id).subquery())
+    result_b = aliased(Result, athlete_results(other_id).subquery())
+    rows = db.execute(
+        select(result_a, result_b)
+        .join(result_b, result_b.epreuve_id == result_a.epreuve_id)
+        .order_by(
+            result_a.date_epreuve.desc().nulls_last(),
+            result_a.year_epreuve.desc(),
+            result_a.epreuve_id,
+            # un athlète n'a qu'une ligne par épreuve ; par sécurité, la mieux classée d'abord
+            valid_rank_or_null(result_a.clt).nulls_last(),
+            valid_rank_or_null(result_b.clt).nulls_last(),
+        )
+    ).all()
+
+    pairs: dict[int, tuple[Result, Result]] = {}
+    for row_a, row_b in rows:
+        pairs.setdefault(row_a.epreuve_id, (row_a, row_b))
+    race_ids = list(pairs)
+    classes_by_race = classes_count(db, race_ids)
+    swim_cancelled = set(
+        db.scalars(select(Race.id).where(Race.id.in_(race_ids), Race.natation_annulee.is_(True)))
+    )
+
+    courses = [
+        duel_course(row_a, row_b, classes_by_race.get(race_id, 0), race_id in swim_cancelled)
+        for race_id, (row_a, row_b) in pairs.items()
+    ]
+    return {
+        "a": athlete_a,
+        "b": athlete_b,
+        "bilan": duel_summary(courses),
+        "segments": duel_segment_summary(courses),
+        "courses": courses,
+    }
+
+
+@app.get("/athletes/{athlete_id}/rivaux")
+def get_rivals(
+    athlete_id: int,
+    limit: int = Query(10, ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Athlètes croisés le plus souvent (au moins MIN_RIVAL_RACES épreuves communes, résultats
+    individuels), avec le bilan des places : point d'entrée du duel. Les plus souvent croisés
+    d'abord, puis les plus récemment croisés."""
+    if not db.scalar(select(athlete_results(athlete_id).exists())):
+        raise HTTPException(status_code=404, detail="Athlete not found")
+
+    mine = athlete_results(athlete_id).subquery()
+    other = aliased(Result)
+    my_rank = valid_rank_or_null(mine.c.clt)
+    other_rank = valid_rank_or_null(other.clt)
+    races = func.count(func.distinct(other.epreuve_id))
+    # une victoire : mieux classé, ou classé face à un non-classé (comme duel_winner)
+    i_win = and_(my_rank.isnot(None), or_(other_rank.is_(None), my_rank < other_rank))
+    i_lose = and_(other_rank.isnot(None), or_(my_rank.is_(None), other_rank < my_rank))
+    rows = db.execute(
+        select(
+            other.athlete_id,
+            races.label("courses"),
+            func.count(case((i_win, 1))).label("victoires"),
+            func.count(case((i_lose, 1))).label("defaites"),
+            func.max(mine.c.date_epreuve).label("derniere_date"),
+        )
+        .join(mine, mine.c.epreuve_id == other.epreuve_id)
+        .where(
+            other.athlete_id != athlete_id,
+            other.equipe.is_(False),
+            other.sous_classement.is_(False),
+        )
+        .group_by(other.athlete_id)
+        .having(races >= MIN_RIVAL_RACES)
+        .order_by(races.desc(), func.max(mine.c.date_epreuve).desc().nulls_last(), other.athlete_id)
+        .limit(limit)
+    ).all()
+
+    # nom et club : ligne de référence de chaque athlète (id = unified_id)
+    names = {
+        row.unified_id: row
+        for row in db.execute(
+            select(Athlete.unified_id, Athlete.nom, Athlete.club).where(
+                Athlete.id.in_([row.athlete_id for row in rows]),
+                Athlete.id == Athlete.unified_id,
+            )
+        )
+    }
+    return {
+        "id": athlete_id,
+        "items": [
+            {
+                "id": row.athlete_id,
+                "nom": " ".join(names[row.athlete_id].nom.split())
+                if row.athlete_id in names and names[row.athlete_id].nom
+                else None,
+                "club": names[row.athlete_id].club if row.athlete_id in names else None,
+                "courses": row.courses,
+                "victoires": row.victoires,
+                "defaites": row.defaites,
+                "derniere_date": row.derniere_date,
+            }
+            for row in rows
+        ],
+    }
+
+
+# ----------------------
+# Courses à venir d'un athlète (page « Mon suivi » du site)
+# ----------------------
+# Aucune source ne publie de calendrier : les courses à venir sont soit déclarées par
+# l'utilisateur (épreuves passées dont il compte courir la prochaine édition, gardées dans un
+# cookie du site), soit estimées (courses que l'athlète fait régulièrement, prochaine édition
+# supposée un an après la dernière). Une estimation n'est pas une date confirmée.
+
+MAX_PLANNED_RACES = 30
+RECENT_SEASONS = 3  # courses estimées : courues lors des 3 dernières saisons de la course
+
+
+def course_editions(db: Session, race_ids: list[int]) -> dict[int, Race]:
+    """Pour chaque épreuve demandée, l'édition la plus récente de la même course (même nom,
+    discipline et format)."""
+    if not race_ids:
+        return {}
+    requested = db.execute(
+        select(Race.id, Race.name_epreuve, Race.type_epreuve, Race.format_epreuve).where(
+            Race.id.in_(race_ids)
+        )
+    ).all()
+    latest: dict[int, Race] = {}
+    for row in requested:
+        race = db.scalars(
+            select(Race)
+            .where(
+                Race.name_epreuve == row.name_epreuve,
+                Race.type_epreuve == row.type_epreuve,
+                Race.format_epreuve == row.format_epreuve,
+            )
+            .order_by(Race.date_epreuve.desc().nulls_last(), Race.id.desc())
+            .limit(1)
+        ).first()
+        if race is not None:
+            latest[row.id] = race
+    return latest
+
+
+def edition_benchmarks(db: Session, race_ids: list[int]) -> dict[int, Any]:
+    """Classés, temps du vainqueur et médiane du temps total de chaque épreuve (classés avec
+    un temps valide et non suspect, comme les repères)."""
+    if not race_ids:
+        return {}
+    benchmark_time = case(
+        (
+            and_(valid_rank_or_null(Result.clt).isnot(None), Result.temps_suspect.is_(False)),
+            valid_time_or_null(Result.total_time),
+        )
+    )
+    return {
+        row.epreuve_id: row
+        for row in db.execute(
+            select(
+                Result.epreuve_id,
+                func.count(valid_rank_or_null(Result.clt)).label("classes"),
+                func.min(benchmark_time).label("meilleur"),
+                func.percentile_disc(0.5).within_group(benchmark_time).label("mediane"),
+            )
+            .where(Result.epreuve_id.in_(race_ids))
+            .group_by(Result.epreuve_id)
+        )
+    }
+
+
+def last_result_on(
+    results: list[Result], type_epreuve: str | None, format_epreuve: str | None
+) -> Result | None:
+    """Dernier résultat classé avec un temps valide et non suspect de l'athlète sur une
+    discipline et un format. `results` est trié du plus récent au plus ancien."""
+    for result in results:
+        if (
+            result.type_epreuve == type_epreuve
+            and result.format_epreuve == format_epreuve
+            and is_valid_rank(result.clt)
+            and is_valid_time(result.total_time)
+            and not result.temps_suspect
+        ):
+            return result
+    return None
+
+
+def upcoming_course(
+    race: Race,
+    benchmarks: Any,
+    results: list[Result],
+    classes_by_race: dict[int, int],
+) -> dict[str, Any]:
+    """Une course à venir : sa dernière édition (repères) et le dernier temps de l'athlète."""
+
+    def athlete_result(result: Result | None) -> dict[str, Any] | None:
+        if result is None:
+            return None
+        return {
+            "race_id": result.epreuve_id,
+            "name_epreuve": result.name_epreuve,
+            "date": result.date_epreuve,
+            "year": result.year_epreuve,
+            "clt": result.clt if is_valid_rank(result.clt) else None,
+            "classes": classes_by_race.get(result.epreuve_id, 0),
+            "total": result.total_time if is_valid_time(result.total_time) else None,
+        }
+
+    # dernier résultat de l'athlète sur cette course, même s'il n'a pas de temps (abandon) :
+    # le front s'en sert pour voir si la course déclarée a été courue
+    last_here = next(
+        (
+            result
+            for result in results
+            if result.name_epreuve == race.name_epreuve
+            and result.type_epreuve == race.type_epreuve
+            and result.format_epreuve == race.format_epreuve
+        ),
+        None,
+    )
+    return {
+        "race_id": race.id,
+        "name_epreuve": race.name_epreuve,
+        "type_epreuve": race.type_epreuve,
+        "format_epreuve": race.format_epreuve,
+        "date": race.date_epreuve,
+        "year": race.year_epreuve,
+        "lieu": clean_lieu(race.lieu_epreuve),
+        "classes": benchmarks.classes if benchmarks else 0,
+        "meilleur": benchmarks.meilleur if benchmarks else None,
+        "mediane": benchmarks.mediane if benchmarks else None,
+        "mon_dernier_ici": athlete_result(last_here),
+        # dernier temps sur ce format, toutes courses : pré-remplit « Et moi ? »
+        "mon_dernier_format": athlete_result(
+            last_result_on(results, race.type_epreuve, race.format_epreuve)
+        ),
+    }
+
+
+def next_edition_month(last_date: str, today: date) -> str | None:
+    """Mois probable de la prochaine édition (« 2027-06 ») : un an après la dernière, si ce mois
+    n'est pas encore passé ; None sinon (course qui n'a probablement plus lieu)."""
+    try:
+        last = date.fromisoformat(last_date)
+    except ValueError:
+        return None
+    next_month = f"{last.year + 1}-{last.month:02d}"
+    return next_month if next_month >= f"{today.year}-{today.month:02d}" else None
+
+
+def estimated_courses(
+    db: Session, results: list[Result], excluded_race_ids: set[int], today: date
+) -> list[tuple[Race, str]]:
+    """Courses de l'athlète (même nom, discipline et format) qui ont eu au moins deux éditions,
+    qu'il a courues lors d'une des RECENT_SEASONS dernières saisons de la course, et dont la
+    prochaine édition probable n'est pas passée : (dernière édition, mois estimé)."""
+    years_by_course: dict[tuple[str, str, str], set[str]] = {}
+    for result in results:
+        if result.name_epreuve and result.type_epreuve and result.format_epreuve:
+            key = (result.name_epreuve, result.type_epreuve, result.format_epreuve)
+            years_by_course.setdefault(key, set()).add(result.year_epreuve or "")
+    if not years_by_course:
+        return []
+
+    last_editions = db.execute(
+        select(
+            Race.name_epreuve,
+            Race.type_epreuve,
+            Race.format_epreuve,
+            func.max(Race.date_epreuve).label("derniere"),
+            func.count(func.distinct(Race.year_epreuve)).label("editions"),
+        )
+        .where(Race.name_epreuve.in_({key[0] for key in years_by_course}))
+        .group_by(Race.name_epreuve, Race.type_epreuve, Race.format_epreuve)
+    ).all()
+
+    estimated: list[tuple[Race, str]] = []
+    for row in last_editions:
+        key = (row.name_epreuve, row.type_epreuve, row.format_epreuve)
+        if key not in years_by_course or row.editions < 2 or not row.derniere:
+            continue
+        month = next_edition_month(row.derniere, today)
+        if month is None:
+            continue
+        # courue par l'athlète lors d'une des RECENT_SEASONS dernières saisons de la course
+        last_year = int(row.derniere[:4])
+        if not any(
+            year.isdigit() and int(year) > last_year - RECENT_SEASONS
+            for year in years_by_course[key]
+        ):
+            continue
+        race = db.scalars(
+            select(Race)
+            .where(
+                Race.name_epreuve == row.name_epreuve,
+                Race.type_epreuve == row.type_epreuve,
+                Race.format_epreuve == row.format_epreuve,
+                Race.date_epreuve == row.derniere,
+            )
+            .order_by(Race.id)
+            .limit(1)
+        ).first()
+        if race is not None and race.id not in excluded_race_ids:
+            estimated.append((race, month))
+    estimated.sort(key=lambda item: (item[1], item[0].name_epreuve or ""))
+    return estimated
+
+
+@app.get("/athletes/{athlete_id}/a-venir")
+def get_upcoming(
+    athlete_id: int,
+    prevues: list[int] = Query(
+        [], description="Épreuves passées dont l'athlète compte courir la prochaine édition"
+    ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Courses à venir de l'athlète : déclarées (`prevues`, dans l'ordre demandé ; une épreuve
+    inconnue est listée dans `inconnues`) et estimées (`estimees`, mois probable de la
+    prochaine édition). Chacune est décrite par sa dernière édition (même nom, discipline et
+    format) avec ses repères, et par les derniers résultats de l'athlète."""
+    if len(prevues) > MAX_PLANNED_RACES:
+        raise HTTPException(status_code=422, detail="Too many planned races")
+    results = list(
+        db.scalars(
+            athlete_results(athlete_id).order_by(
+                Result.date_epreuve.desc().nulls_last(), Result.year_epreuve.desc(), Result.id
+            )
+        )
+    )
+    if not results:
+        raise HTTPException(status_code=404, detail="Athlete not found")
+
+    planned = course_editions(db, list(dict.fromkeys(prevues)))
+    estimated = estimated_courses(
+        db, results, {race.id for race in planned.values()}, date.today()
+    )
+    editions = [*planned.values(), *(race for race, _ in estimated)]
+    benchmarks = edition_benchmarks(db, [race.id for race in editions])
+    classes_by_race = classes_count(db, list({result.epreuve_id for result in results}))
+
+    return {
+        "id": athlete_id,
+        "prevues": [
+            {
+                "prevue_id": race_id,
+                **upcoming_course(race, benchmarks.get(race.id), results, classes_by_race),
+            }
+            for race_id, race in planned.items()
+        ],
+        "inconnues": [race_id for race_id in dict.fromkeys(prevues) if race_id not in planned],
+        "estimees": [
+            {
+                "mois_estime": month,
+                **upcoming_course(race, benchmarks.get(race.id), results, classes_by_race),
+            }
+            for race, month in estimated
+        ],
+    }

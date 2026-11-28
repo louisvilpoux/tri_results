@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
+import { RivalList } from "@/components/duel/rival-list";
+import { AthletePicker } from "@/components/suivi/athlete-picker";
+import { ItsMeButton } from "@/components/suivi/its-me-button";
+
 import { AthleteBestTimes } from "@/components/athletes/athlete-best-times";
 import { AthleteProgressionBlock } from "@/components/athletes/athlete-progression";
 import { AthleteHeader } from "@/components/athletes/athlete-header";
@@ -17,7 +21,13 @@ import {
   type AthleteTab,
 } from "@/components/athletes/athlete-tabs";
 import { PaginationBar } from "@/components/shared/pagination-bar";
-import { ApiError, getAthlete, getAthleteProgression, getAthleteResults } from "@/lib/api";
+import {
+  ApiError,
+  getAthlete,
+  getAthleteProgression,
+  getAthleteResults,
+  getRivals,
+} from "@/lib/api";
 import {
   buildAthleteUrl,
   parseAthleteResultsQuery,
@@ -25,6 +35,7 @@ import {
 } from "@/lib/athlete-results-query";
 import { athleteMetadata } from "@/lib/seo";
 import { redirectOrNotFound } from "@/lib/redirections";
+import { readSuivi } from "@/lib/suivi";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -54,13 +65,14 @@ export default async function AthletePage({ params, searchParams }: PageProps) {
 
   try {
     // Seules les données de l'onglet affiché sont chargées.
-    const [athlete, results, progression] = await Promise.all([
+    const [athlete, results, progression, rivals] = await Promise.all([
       getAthlete(id),
       tab === "resultats" ? getAthleteResults(id, query) : null,
-      // La progression est un plus : son échec n'empêche pas d'afficher le profil.
+      // La progression et les rivaux sont un plus : leur échec n'empêche pas d'afficher le profil.
       tab === "progression" ? getAthleteProgression(id).catch(() => null) : null,
+      tab === "duels" ? getRivals(id, 12).catch(() => null) : null,
     ]);
-    data = { athlete, results, progression };
+    data = { athlete, results, progression, rivals };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       await redirectOrNotFound("athletes", id);
@@ -79,12 +91,15 @@ export default async function AthletePage({ params, searchParams }: PageProps) {
     );
   }
 
-  const { athlete, results, progression } = data;
+  const { athlete, results, progression, rivals } = data;
+  // profil choisi dans « Mon suivi » (cookie), pour le bouton « C'est moi »
+  const { athleteId: myId } = await readSuivi();
   // L'onglet Résultats garde les filtres, le tri et la page de l'historique.
   const tabHrefs: Record<AthleteTab, string> = {
     resultats: buildAthleteUrl(id, query),
     records: `/athletes/${id}?${ATHLETE_TAB_PARAM}=records`,
     progression: `/athletes/${id}?${ATHLETE_TAB_PARAM}=progression`,
+    duels: `/athletes/${id}?${ATHLETE_TAB_PARAM}=duels`,
   };
 
   return (
@@ -97,7 +112,10 @@ export default async function AthletePage({ params, searchParams }: PageProps) {
           <ArrowLeft size={16} />
           Retour à l’accueil
         </Link>
-        <ReportErrorButton context={`Athlète ${id} — ${athlete.nom ?? "sans nom"}`} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ItsMeButton athleteId={athlete.id} isMe={myId === athlete.id} />
+          <ReportErrorButton context={`Athlète ${id} — ${athlete.nom ?? "sans nom"}`} />
+        </div>
       </div>
 
       <AthleteHeader athlete={athlete} />
@@ -144,6 +162,29 @@ export default async function AthletePage({ params, searchParams }: PageProps) {
               (par exemple deux triathlons M) avec un temps publié.
             </EmptyTab>
           ))}
+
+        {tab === "duels" && (
+          <section className="space-y-6" aria-label="Duels">
+            <div className="space-y-3">
+              <h2 className="text-lg font-bold">Comparer avec un rival ou un équipier</h2>
+              <AthletePicker
+                action="/duel"
+                athleteHref={`/duel?a=${athlete.id}&b={id}`}
+                hidden={{ a: String(athlete.id) }}
+                label="Choisir un rival ou un équipier"
+                placeholder="Nom du rival ou de l’équipier…"
+              />
+            </div>
+            <div className="space-y-3">
+              <h2 className="text-lg font-bold">Rivaux habituels</h2>
+              {rivals ? (
+                <RivalList athleteId={athlete.id} rivals={rivals.items} />
+              ) : (
+                <EmptyTab>Impossible de charger les rivaux pour le moment.</EmptyTab>
+              )}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

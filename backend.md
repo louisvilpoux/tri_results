@@ -484,3 +484,25 @@ chronologique : total et segments (si le classement de l'épreuve les affiche), 
 pourcentage (place / classés), médiane de l'épreuve (comme les repères) et écart à cette médiane en secondes ;
 `memes_courses` liste les courses faites au moins deux années. Trois requêtes, quel que soit le nombre de
 courses.
+`GET /athletes/{id}/duel/{autre_id}` (28/11/2026, F12) : duel entre A (`id`) et B sur leurs épreuves communes
+(même `epreuve_id`, résultats individuels hors sous-classements), la plus récente d'abord. Pour chaque course :
+place (null si non classé), total et segments valides de chacun (T1 et T2 compris ; course 1 / course 2 en
+duathlon ; aucun segment pour une ligne `segments_retires`), vainqueur à la **meilleure place officielle** (un
+classé bat un non-classé ; même place ou deux non-classés : pas de vainqueur), écart au total et par segment en
+secondes (**temps de A moins temps de B**, négatif : A plus rapide ; pas d'écart si un des deux temps est
+suspect), segment décisif (plus grand écart). `bilan` : victoires de chacun, sans vainqueur, écart médian ;
+`segments` : par segment, nombre de courses où chacun a été le plus rapide et écart médian. 422 si A = B, 404
+si l'un des deux n'a aucun résultat individuel.
+`GET /athletes/{id}/rivaux?limit=` : athlètes croisés sur au moins 2 épreuves (mêmes règles), les plus souvent
+croisés puis les plus récemment croisés, avec victoires et défaites de l'athlète (même règle que le duel) et la
+date de la dernière course commune ; nom et club de la ligne de référence `athletes` (id = unified_id).
+`GET /athletes/{id}/a-venir?prevues=…` : courses à venir de la page « Mon suivi ». Aucune source ne publie de
+calendrier. `prevues` : épreuves passées déclarées par l'utilisateur (30 au plus, 422 au-delà), chacune
+remplacée par la dernière édition de la même course (même nom, discipline et format) ; une épreuve inconnue est
+listée dans `inconnues`. `estimees` : courses de l'athlète (même nom, discipline et format) qui ont eu au moins
+deux éditions, qu'il a courues lors d'une des trois dernières saisons de la course, avec `mois_estime` = mois de
+la dernière édition + un an, s'il n'est pas passé ; une **estimation**, pas une date. Chaque course : date, lieu,
+classés, vainqueur (`meilleur`) et médiane du total de la dernière édition (classés avec un temps valide et non
+suspect), dernier résultat de l'athlète sur cette course (`mon_dernier_ici`, même sans temps) et dernier temps
+classé sur ce format, toutes courses (`mon_dernier_format`, pré-remplit « Et moi ? »).
+Tests : `api/test_duel.py`.

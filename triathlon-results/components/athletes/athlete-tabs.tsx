@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { History, Timer, TrendingUp, type LucideIcon } from "lucide-react";
+import { History, Swords, Timer, TrendingUp, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 /** Onglets du profil ; « resultats » est l'onglet par défaut (absent de l'URL). */
-export const ATHLETE_TABS = ["resultats", "records", "progression"] as const;
+export const ATHLETE_TABS = ["resultats", "records", "progression", "duels"] as const;
 export type AthleteTab = (typeof ATHLETE_TABS)[number];
 
 /** Paramètre d'URL de l'onglet : /athletes/42?vue=progression. */
@@ -14,11 +14,12 @@ export function parseAthleteTab(value: string | undefined): AthleteTab {
   return ATHLETE_TABS.find((tab) => tab === value) ?? "resultats";
 }
 
-/** shortLabel : libellé sur mobile, pour que les trois onglets tiennent sur la largeur. */
+/** shortLabel : libellé sur mobile, pour que les onglets tiennent sur la largeur. */
 const TAB_LABELS: Record<AthleteTab, { label: string; shortLabel?: string; icon: LucideIcon }> = {
   resultats: { label: "Résultats", icon: History },
   records: { label: "Meilleurs temps", shortLabel: "Records", icon: Timer },
-  progression: { label: "Progression", icon: TrendingUp },
+  progression: { label: "Progression", shortLabel: "Progr.", icon: TrendingUp },
+  duels: { label: "Duels", icon: Swords },
 };
 
 /**
