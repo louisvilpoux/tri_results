@@ -2,6 +2,7 @@ import Link from "next/link";
 import { UserCheck } from "lucide-react";
 
 import { setMyAthlete } from "@/app/moi/actions";
+import { TrackedSubmit } from "@/components/shared/tracked-submit";
 
 /**
  * « C'est moi » du profil athlète (F8) : ce profil devient celui de « Mon suivi » (/moi), gardé
@@ -23,14 +24,15 @@ export function ItsMeButton({ athleteId, isMe }: { athleteId: number; isMe: bool
   }
   return (
     <form action={setMyAthlete.bind(null, athleteId)}>
-      <button
-        type="submit"
+      <TrackedSubmit
+        event="its_me"
+        data={{ from: "profil" }}
         title="Suivre ce profil comme le mien dans « Mon suivi » (gardé sur cet appareil)"
         className={`${className} border-gray-200 bg-white text-gray-600 hover:border-[#FC6B32] hover:text-[#FC6B32]`}
       >
         <UserCheck size={16} aria-hidden />
         C’est moi
-      </button>
+      </TrackedSubmit>
     </form>
   );
 }

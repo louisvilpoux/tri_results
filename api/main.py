@@ -2406,18 +2406,44 @@ MAX_PLANNED_RACES = 30
 RECENT_SEASONS = 3  # courses estimées : courues lors des 3 dernières saisons de la course
 
 
+def current_race_ids(db: Session, race_ids: list[int]) -> dict[int, int]:
+    """Id actuel de chaque épreuve demandée : elle-même si elle existe, sinon l'id qui la
+    remplace (table redirections : épreuve en double retirée, voir transform/ids_stables.sql).
+    Les épreuves inconnues sans redirection sont absentes du résultat."""
+    existing = set(db.scalars(select(Race.id).where(Race.id.in_(race_ids))))
+    current = {race_id: race_id for race_id in race_ids if race_id in existing}
+    missing = [race_id for race_id in race_ids if race_id not in existing]
+    if missing:
+        for old_id, new_id in db.execute(
+            select(Redirection.ancien_id, Redirection.nouvel_id).where(
+                Redirection.type == REDIRECTION_TYPES["races"],
+                Redirection.ancien_id.in_(missing),
+            )
+        ):
+            current[old_id] = new_id
+    return current
+
+
 def course_editions(db: Session, race_ids: list[int]) -> dict[int, Race]:
     """Pour chaque épreuve demandée, l'édition la plus récente de la même course (même nom,
-    discipline et format)."""
+    discipline et format). Une épreuve remplacée (redirection) mène à la course de la nouvelle.
+    Les clés du résultat sont les ids demandés."""
     if not race_ids:
         return {}
-    requested = db.execute(
-        select(Race.id, Race.name_epreuve, Race.type_epreuve, Race.format_epreuve).where(
-            Race.id.in_(race_ids)
+    current = current_race_ids(db, race_ids)
+    rows_by_id = {
+        row.id: row
+        for row in db.execute(
+            select(Race.id, Race.name_epreuve, Race.type_epreuve, Race.format_epreuve).where(
+                Race.id.in_(set(current.values()))
+            )
         )
-    ).all()
+    }
     latest: dict[int, Race] = {}
-    for row in requested:
+    for requested_id, current_id in current.items():
+        row = rows_by_id.get(current_id)
+        if row is None:
+            continue
         race = db.scalars(
             select(Race)
             .where(
@@ -2429,7 +2455,7 @@ def course_editions(db: Session, race_ids: list[int]) -> dict[int, Race]:
             .limit(1)
         ).first()
         if race is not None:
-            latest[row.id] = race
+            latest[requested_id] = race
     return latest
 
 
@@ -2606,9 +2632,10 @@ def get_upcoming(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Courses à venir de l'athlète : déclarées (`prevues`, dans l'ordre demandé ; une épreuve
-    inconnue est listée dans `inconnues`) et estimées (`estimees`, mois probable de la
-    prochaine édition). Chacune est décrite par sa dernière édition (même nom, discipline et
-    format) avec ses repères, et par les derniers résultats de l'athlète."""
+    remplacée suit sa redirection ; une épreuve inconnue est listée dans `inconnues`) et
+    estimées (`estimees`, mois probable de la prochaine édition). Chacune est décrite par sa
+    dernière édition (même nom, discipline et format) avec ses repères, et par les derniers
+    résultats de l'athlète."""
     if len(prevues) > MAX_PLANNED_RACES:
         raise HTTPException(status_code=422, detail="Too many planned races")
     results = list(
@@ -2636,7 +2663,8 @@ def get_upcoming(
                 "prevue_id": race_id,
                 **upcoming_course(race, benchmarks.get(race.id), results, classes_by_race),
             }
-            for race_id, race in planned.items()
+            for race_id in dict.fromkeys(prevues)
+            if (race := planned.get(race_id)) is not None
         ],
         "inconnues": [race_id for race_id in dict.fromkeys(prevues) if race_id not in planned],
         "estimees": [

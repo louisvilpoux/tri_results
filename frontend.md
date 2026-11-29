@@ -413,6 +413,8 @@ Réalisés
           athlètes, 6 fichiers remplis). Le nombre de fichiers est fixe (10) parce que `generateSitemaps`
           s'exécute au build, sans API ; `app/robots.ts` ne liste que les fichiers remplis
           (`GET /sitemap/athletes/count`). API : `GET /sitemap/races`, `GET /sitemap/athletes/{page}`.
+          `robots.txt` interdit `/search`, `/duel` et `/moi` (29/11/2026) : pages sans contenu propre, non
+          indexées ; chaque profil propose une douzaine de duels, qui coûteraient au robot et à l'API.
           Sitemaps et robots.txt sont générés à chaque requête (`connection()` dans `apiGet`,
           `lib/api.ts`) : ils suivent les données publiées sans redéployer, et le build n'appelle
           jamais l'API (il échouait sur le VPS, sans `API_BASE_URL`, en les pré-rendant).
@@ -446,7 +448,11 @@ Réalisés
           la page serveur) ; 0 résultat signale un athlète ou une course manquants ;
         - `suggestion_open` : suggestion ouverte depuis un champ de recherche (athlete, club, race, search) ;
         - `simulator_open` : ouverture de « Et moi ? » sur un classement (id de la course) ;
-        - `feedback_sent` : retour envoyé par la fenêtre « Un avis ? Un bug ? » (type seulement).
+        - `feedback_sent` : retour envoyé par la fenêtre « Un avis ? Un bug ? » (type seulement) ;
+        - `its_me` : « C'est moi » (depuis le profil ou la confirmation de `/moi`) ; `race_planned` :
+          « Je la cours » (depuis un classement ou une course estimée) ; `duel_open` : duel affiché, avec son
+          nombre de courses communes, sans les athlètes (29/11/2026). Les boutons de formulaire passent par
+          `components/shared/tracked-submit.tsx` (un composant serveur ne peut pas poser de onClick).
     - Variables (lues au build pour `NEXT_PUBLIC_*`) :
         - `SENTRY_DSN` (serveur) et `NEXT_PUBLIC_SENTRY_DSN` (navigateur), le même DSN du projet Sentry front ;
         - optionnelles : `SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (défaut `production`),
@@ -501,6 +507,11 @@ Réalisés
           récents par date de course.
         - **Mes rivaux** (6), lien « Comparer avec un autre athlète ».
       Pas d'alerte par e-mail (F13) : il faudrait stocker des adresses côté serveur.
+    - **Profils et épreuves réunis** (29/11/2026) : si le profil du cookie a été réuni à un autre lors d'une
+      reconstruction de la base, `/moi` suit sa redirection (`GET /redirections/athletes/{id}`), affiche le
+      nouveau profil et met à jour le cookie (`components/suivi/follow-my-athlete.tsx`, action
+      `replaceMyAthlete`). Une course déclarée dont l'épreuve a été retirée suit sa redirection côté API
+      (`GET /athletes/{id}/a-venir`). `/duel` redirige (308) vers les nouveaux ids de A ou B.
     - **Page `/duel?a=…&b=…`** (`app/duel/page.tsx`, `components/duel/duel-view.tsx`, non indexée, partageable).
       En-tête « A 3 – 0 B » (victoires), courses en commun et écart médian au total ; **Par segment** : combien de
       fois chacun a été le plus rapide (natation, T1, vélo, T2, course à pied ; course 1, vélo, course 2 en

@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowLeft, Swords } from "lucide-react";
 
 import { DuelView } from "@/components/duel/duel-view";
 import { RivalList } from "@/components/duel/rival-list";
+import { TrackEvent } from "@/components/shared/analytics";
 import { AthleteChoices } from "@/components/suivi/athlete-choices";
 import { AthletePicker } from "@/components/suivi/athlete-picker";
-import { ApiError, getAthlete, getDuel, getRivals, listAthletes } from "@/lib/api";
+import {
+  ApiError,
+  getAthlete,
+  getDuel,
+  getRedirection,
+  getRivals,
+  listAthletes,
+} from "@/lib/api";
 import { OPEN_GRAPH_DEFAULTS } from "@/lib/seo";
 import { parseAthleteId, readSuivi } from "@/lib/suivi";
 import type { AthleteProfile } from "@/types/athlete";
@@ -71,7 +79,7 @@ export default async function DuelPage({ searchParams }: PageProps) {
   try {
     view = await loadView(a, b, query);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound();
+    if (error instanceof ApiError && error.status === 404) await redirectReplacedAthletes(a, b);
     return (
       <div className="rounded-xl border border-red-200 bg-white p-8">
         <h1 className="text-xl font-bold text-red-600">Impossible de charger le duel</h1>
@@ -86,6 +94,7 @@ export default async function DuelPage({ searchParams }: PageProps) {
     return (
       <Page backHref={`/athletes/${view.a}`} backLabel="Retour au profil">
         <DuelView duel={view.duel} />
+        <TrackEvent name="duel_open" data={{ courses: view.duel.bilan.courses }} />
         <ChooseRival athleteId={view.a} title="Changer de rival" />
       </Page>
     );
@@ -141,6 +150,23 @@ export default async function DuelPage({ searchParams }: PageProps) {
       </section>
     </Page>
   );
+}
+
+/**
+ * Athlète introuvable : si A ou B a été réuni à un autre profil (redirection, voir
+ * transform/ids_stables.sql), redirige vers le duel avec les nouveaux ids ; sinon, page 404.
+ */
+async function redirectReplacedAthletes(a: number | null, b: number | null): Promise<never> {
+  const [newA, newB] = await Promise.all([
+    a !== null ? getRedirection("athletes", String(a)) : null,
+    b !== null ? getRedirection("athletes", String(b)) : null,
+  ]);
+  if (newA !== null || newB !== null) {
+    const params = new URLSearchParams({ a: String(newA ?? a) });
+    if (b !== null) params.set("b", String(newB ?? b));
+    permanentRedirect(`/duel?${params}`);
+  }
+  notFound();
 }
 
 async function searchAthletes(query: string): Promise<AthleteHit[]> {

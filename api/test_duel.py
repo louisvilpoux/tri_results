@@ -258,3 +258,28 @@ def test_upcoming_rejects_too_many_races(rivals_pair: tuple[int, int]) -> None:
 
 def test_upcoming_unknown_athlete_returns_404() -> None:
     assert client.get("/athletes/0/a-venir").status_code == 404
+
+
+def test_upcoming_follows_race_redirections(rivals_pair: tuple[int, int]) -> None:
+    """Une course prévue dont l'épreuve a été remplacée (doublon retiré) suit sa redirection."""
+    athlete_id, _ = rivals_pair
+    redirection = query_row(
+        """
+        SELECT ancien_id, nouvel_id FROM redirections
+        WHERE type = 'epreuve' AND nouvel_id IN (SELECT id FROM races)
+        ORDER BY ancien_id
+        LIMIT 1
+        """
+    )
+    target = client.get(
+        f"/athletes/{athlete_id}/a-venir", params={"prevues": [redirection.nouvel_id]}
+    )
+    response = client.get(
+        f"/athletes/{athlete_id}/a-venir", params={"prevues": [redirection.ancien_id]}
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["inconnues"] == []
+    [planned] = data["prevues"]
+    assert planned["prevue_id"] == redirection.ancien_id
+    assert planned["race_id"] == target.json()["prevues"][0]["race_id"]

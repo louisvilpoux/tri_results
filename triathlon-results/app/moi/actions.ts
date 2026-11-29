@@ -46,6 +46,16 @@ export async function setMyAthlete(athleteId: number): Promise<void> {
   redirect("/moi");
 }
 
+/**
+ * Remplace le profil du cookie par celui qui le remplace (deux profils réunis), sans changer de
+ * page ni effacer les résultats vus : le profil réuni contient ceux de l'ancien.
+ */
+export async function replaceMyAthlete(athleteId: number): Promise<void> {
+  const id = parseAthleteId(String(athleteId));
+  if (id === null) return;
+  (await cookies()).set(MY_ATHLETE_COOKIE, String(id), COOKIE_OPTIONS);
+}
+
 /** Oublie le profil choisi (les courses déclarées restent). */
 export async function forgetMyAthlete(): Promise<void> {
   const store = await cookies();

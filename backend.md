@@ -499,7 +499,7 @@ date de la dernière course commune ; nom et club de la ligne de référence `at
 `GET /athletes/{id}/a-venir?prevues=…` : courses à venir de la page « Mon suivi ». Aucune source ne publie de
 calendrier. `prevues` : épreuves passées déclarées par l'utilisateur (30 au plus, 422 au-delà), chacune
 remplacée par la dernière édition de la même course (même nom, discipline et format) ; une épreuve inconnue est
-listée dans `inconnues`. `estimees` : courses de l'athlète (même nom, discipline et format) qui ont eu au moins
+listée dans `inconnues`, une épreuve remplacée (table `redirections`) suit sa redirection (29/11/2026). `estimees` : courses de l'athlète (même nom, discipline et format) qui ont eu au moins
 deux éditions, qu'il a courues lors d'une des trois dernières saisons de la course, avec `mois_estime` = mois de
 la dernière édition + un an, s'il n'est pas passé ; une **estimation**, pas une date. Chaque course : date, lieu,
 classés, vainqueur (`meilleur`) et médiane du total de la dernière édition (classés avec un temps valide et non

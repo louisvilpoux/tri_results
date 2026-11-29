@@ -5,8 +5,10 @@ import { ArrowLeft, CalendarClock, History, Swords, UserCheck } from "lucide-rea
 
 import { forgetMyAthlete, setMyAthlete } from "@/app/moi/actions";
 import { RivalList } from "@/components/duel/rival-list";
+import { TrackedSubmit } from "@/components/shared/tracked-submit";
 import { AthleteChoices } from "@/components/suivi/athlete-choices";
 import { AthletePicker } from "@/components/suivi/athlete-picker";
+import { FollowMyAthlete } from "@/components/suivi/follow-my-athlete";
 import { MarkSeen } from "@/components/suivi/mark-seen";
 import { RecentResults } from "@/components/suivi/recent-results";
 import { UpcomingCourses } from "@/components/suivi/upcoming-courses";
@@ -14,6 +16,7 @@ import {
   ApiError,
   getAthlete,
   getAthleteResults,
+  getRedirection,
   getRivals,
   getUpcoming,
   listAthletes,
@@ -62,22 +65,14 @@ type MyTrackingView =
       recent: AthleteResult[];
       upcoming: UpcomingResponse | null;
       rivals: Rival[] | null;
+      /** Profil du cookie réuni à un autre : nouvel id, à écrire dans le cookie. */
+      replacedBy: number | null;
     }
   | { kind: "missing" };
 
-async function loadView(
-  suivi: SuiviState,
-  toConfirm: number | null,
-  query: string
-): Promise<MyTrackingView> {
-  // Choix du profil : confirmation, puis cookie (action setMyAthlete).
-  if (toConfirm !== null && toConfirm !== suivi.athleteId) {
-    return { kind: "confirm", athlete: await getAthlete(String(toConfirm)) };
-  }
-  if (suivi.athleteId === null) {
-    return { kind: "choose", choices: query.length >= 2 ? await searchAthletes(query) : null };
-  }
-  const id = String(suivi.athleteId);
+type DashboardView = Extract<MyTrackingView, { kind: "dashboard" }>;
+
+async function loadDashboard(id: string, suivi: SuiviState): Promise<DashboardView> {
   const [athlete, recent, upcoming, rivals] = await Promise.all([
     getAthlete(id),
     getAthleteResults(id, {
@@ -95,7 +90,39 @@ async function loadView(
     ).catch(() => null),
     getRivals(id, 6).catch(() => null),
   ]);
-  return { kind: "dashboard", athlete, recent: recent.items, upcoming, rivals: rivals?.items ?? null };
+  return {
+    kind: "dashboard",
+    athlete,
+    recent: recent.items,
+    upcoming,
+    rivals: rivals?.items ?? null,
+    replacedBy: null,
+  };
+}
+
+async function loadView(
+  suivi: SuiviState,
+  toConfirm: number | null,
+  query: string
+): Promise<MyTrackingView> {
+  // Choix du profil : confirmation, puis cookie (action setMyAthlete).
+  if (toConfirm !== null && toConfirm !== suivi.athleteId) {
+    return { kind: "confirm", athlete: await getAthlete(String(toConfirm)) };
+  }
+  if (suivi.athleteId === null) {
+    return { kind: "choose", choices: query.length >= 2 ? await searchAthletes(query) : null };
+  }
+  const id = String(suivi.athleteId);
+  try {
+    return await loadDashboard(id, suivi);
+  } catch (error) {
+    // Profil réuni à un autre lors d'une reconstruction de la base (transform/ids_stables.sql) :
+    // on suit sa redirection, et le cookie sera mis à jour (FollowMyAthlete).
+    if (!(error instanceof ApiError && error.status === 404)) throw error;
+    const newId = await getRedirection("athletes", id);
+    if (newId === null) throw error;
+    return { ...(await loadDashboard(String(newId), suivi)), replacedBy: newId };
+  }
 }
 
 export default async function MyTrackingPage({ searchParams }: PageProps) {
@@ -156,13 +183,14 @@ export default async function MyTrackingPage({ searchParams }: PageProps) {
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <form action={setMyAthlete.bind(null, athlete.id)}>
-              <button
-                type="submit"
+              <TrackedSubmit
+                event="its_me"
+                data={{ from: "moi" }}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#FC6B32] px-4 py-2 text-sm font-bold text-white hover:bg-[#e85a22]"
               >
                 <UserCheck size={16} aria-hidden />
                 Oui, c’est moi
-              </button>
+              </TrackedSubmit>
             </form>
             <Link
               href="/moi"
@@ -205,7 +233,7 @@ export default async function MyTrackingPage({ searchParams }: PageProps) {
     );
   }
 
-  const { athlete, recent, upcoming, rivals } = view;
+  const { athlete, recent, upcoming, rivals, replacedBy } = view;
   const recentRaceIds = recent.map((result) => result.epreuve_id);
   // Première visite avec ce profil : rien n'est « nouveau ».
   const newRaceIds = new Set(
@@ -284,6 +312,7 @@ export default async function MyTrackingPage({ searchParams }: PageProps) {
         raceIds={seenAfterVisit}
         maxAge={SUIVI_COOKIE_MAX_AGE}
       />
+      {replacedBy !== null && <FollowMyAthlete athleteId={replacedBy} />}
     </Page>
   );
 }

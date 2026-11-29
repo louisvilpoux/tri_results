@@ -105,7 +105,7 @@ export function UpcomingCourses({
                     <span className="text-gray-400"> · estimation</span>
                   </>
                 }
-                actions={<PlanRaceButton raceId={course.race_id} planned={false} />}
+                actions={<PlanRaceButton raceId={course.race_id} planned={false} from="estimation" />}
               />
             ))}
           </ul>

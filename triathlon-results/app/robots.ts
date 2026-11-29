@@ -4,7 +4,9 @@ import { getSitemapAthletesCount } from "@/lib/api";
 import { SITE_URL } from "@/lib/seo";
 
 /**
- * robots.txt : tout est explorable sauf la recherche (pages sans contenu propre). Liste les
+ * robots.txt : tout est explorable sauf la recherche, les duels et « Mon suivi » (pages sans
+ * contenu propre, non indexées : les duels se combinent à l'infini et chaque profil en propose
+ * une douzaine, qui coûteraient au robot et à l'API sans rien apporter au référencement). Liste les
  * sitemaps : /sitemap.xml (courses et classements) et les fichiers d'athlètes qui contiennent
  * des URL (app/athletes/sitemap.ts).
  */
@@ -17,7 +19,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   }
 
   return {
-    rules: { userAgent: "*", allow: "/", disallow: "/search" },
+    rules: { userAgent: "*", allow: "/", disallow: ["/search", "/duel", "/moi"] },
     sitemap: [
       `${SITE_URL}/sitemap.xml`,
       ...Array.from(

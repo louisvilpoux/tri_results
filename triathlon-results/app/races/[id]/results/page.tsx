@@ -163,6 +163,7 @@ export default async function RaceResultsPage({ params, searchParams }: PageProp
               <PlanRaceButton
                 raceId={race.id}
                 planned={planned.some((plannedRace) => plannedRace.id === race.id)}
+                from="classement"
                 dark
               />
             </div>
