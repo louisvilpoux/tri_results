@@ -50,8 +50,11 @@ export default function PrivacyPage() {
       <article className="max-w-3xl space-y-8 rounded-xl border border-gray-200 bg-white p-6 text-sm leading-relaxed text-gray-700 sm:p-8">
         <Section title="Responsable du traitement">
           <p>
-            RANKED est édité à titre personnel par Louis Vilpoux. Pour toute question ou demande
-            concernant vos données : <Mail />.
+            RANKED est édité à titre personnel par Louis Vilpoux (voir les{" "}
+            <Link href="/mentions-legales" className="font-semibold text-[#FC6B32] hover:underline">
+              mentions légales
+            </Link>
+            ). Pour toute question ou demande concernant vos données : <Mail />.
           </p>
         </Section>
 

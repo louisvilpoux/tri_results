@@ -538,6 +538,10 @@ Réalisés
   cookies de « Mon suivi » (noms et limites lus dans `lib/suivi.ts`), Umami Cloud sans cookie, Sentry (région
   UE, sans IP ni cookies), Brevo pour les retours, hébergement OVH en France, droits et CNIL. À mettre à jour
   avec le site (nouveau cookie, nouveau service tiers) et changer `UPDATED_ON`.
+- Page **Mentions légales** (`/mentions-legales`, `app/mentions-legales/page.tsx`, 30/11/2026), liée depuis le pied de
+  page, la page Confidentialité et le sitemap : éditeur et directeur de la publication (Louis Vilpoux, particulier,
+  contact `contact@ranked.coach`, sans adresse postale), hébergeur (OVH SAS, Roubaix), origine des résultats et
+  caractère indicatif des statistiques, renvoi vers Confidentialité. À changer si l'éditeur ou l'hébergeur change.
 
 En cours :
 - rien.

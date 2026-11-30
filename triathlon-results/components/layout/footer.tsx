@@ -17,6 +17,9 @@ export function Footer() {
         </p>
 
         <p className="flex items-center gap-4 text-xs text-gray-400">
+          <Link href="/mentions-legales" className="hover:text-[#FC6B32]">
+            Mentions légales
+          </Link>
           <Link href="/confidentialite" className="hover:text-[#FC6B32]">
             Confidentialité
           </Link>
