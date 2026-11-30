@@ -451,6 +451,21 @@ Dossier : `transform`
       des lignes ont ramené « La Baule Escoublac (44055) », « Lissac sur Couze » et « Saint Georges d'Oléron »,
       « Saint Pierre » et « Saint Leu » à une seule écriture, et le Volcanik Tri (« Saint-Pierre (97500) » chez
       fftri, code de Saint-Pierre-et-Miquelon) à Saint-Pierre de La Réunion (97410).
+    - retraits.sql : noms retirés à la demande des athlètes (promesse de la page `/confidentialite` du site, 30/11/2026).
+      Deux listes écrites à la main et versionnées, chargées par run_sql.py (`manual_csv`) comme
+      `lieux_courses.csv` : `transform/retraits_athletes.csv` (athlete_id;date_demande;note), l'id du lien
+      `/athletes/{id}` envoyé par la personne ; `transform/retraits_equipes.csv`
+      (epreuve_id;nom_equipe;date_demande;note), un résultat d'équipe (bike&run, relais, sans profil), retrouvé par
+      l'id de l'épreuve et le nom de l'équipe à la casse et aux espaces près. Les id sont stables (ids_stables.sql) et
+      un id réuni depuis à un autre suit sa redirection : la demande survit aux reconstructions et aux fusions
+      d'athlètes. Un id d'athlète inconnu ou une équipe introuvable arrête la reconstruction (`RAISE EXCEPTION`,
+      toute la transaction de run_sql.py est annulée) : une faute de frappe ne laisse pas un nom en ligne sans que
+      personne ne le voie. Effet : colonne `anonyme` à true sur toutes les lignes `athletes` de l'athlète (nom
+      « Athlète anonyme », sans club ni `athlete_key`) et sur ses résultats (nom « Athlète anonyme », ou
+      « Équipe anonyme », sans club ni `url`, page de la source qui donne le nom). Les lignes restent dans les
+      classements : rangs, temps et statistiques des autres ne changent pas. Le nom reste dans les tables brutes
+      et `ids_stables`, qui ne sont pas publiées. Exécuté après noms_affiches.sql. Procédure complète :
+      `deploiement.md`, « Retirer le nom d'un athlète ».
 4. génération des index :
     - pg_index.sql : création des index pour améliorer les performances des requêtes sur les tables.
 
@@ -463,6 +478,13 @@ a pas) ; le site s'en sert pour rediriger les anciens liens.
 `redirect: true`) ou n'existe pas (404) : `triathlon-results/proxy.ts` répond ainsi par un vrai 308 ou une vraie
 404. `GET /sitemap/races`, `GET /sitemap/athletes/count` et `GET /sitemap/athletes/{page}` (50 000 id par page)
 alimentent les sitemaps du site.
+
+API et athlètes anonymes (`anonyme`, voir retraits.sql) : `athlete_results` exclut leurs résultats, donc le
+profil, la progression, l'historique, les courses à venir, les rivaux, le duel et `/resolve` répondent 404 (ou une
+liste vide) ; `/athletes/{id}/races` les exclut aussi. La recherche (`/athletes`, `/search`, `/suggest`) et le
+sitemap ne les listent pas, et ils ne sont le rival de personne. Dans les classements (`/races/{id}/results`,
+`/races/{id}/times`, vainqueurs de `/races/{id}/event`), la ligne reste avec `athlete_id: null` (pas de lien).
+Tests : `api/test_retraits.py` applique retraits.sql dans une transaction annulée et vérifie chaque route.
 `GET /races/{id}/stats` : repères de niveau d'une épreuve, calculés à la demande en Python sur les classés avec
 un temps valide et non suspect. Pour le total et chaque segment affiché par le classement (natation, vélo,
 course à pied ; course 1, vélo, course 2 en duathlon, dont la colonne natation contient la première course) :

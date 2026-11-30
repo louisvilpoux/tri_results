@@ -28,7 +28,8 @@ export interface Race {
 // Types alignés sur GET /races/{id}/event : la course (nom + année) et ses formats.
 
 export interface PodiumLeader {
-  athlete_id: number;
+  /** null : athlète anonyme (nom retiré à sa demande), sans profil. */
+  athlete_id: number | null;
   nom_athlete: string | null;
   /** Équipe (bike&run, relais) : pas de profil d'athlète. */
   equipe: boolean;

@@ -175,8 +175,8 @@ export function ResultsTable({
                 )}
 
                 <td className={CELL}>
-                  {result.equipe ? (
-                    // Une équipe n'a pas de profil d'athlète.
+                  {result.equipe || result.athlete_id === null ? (
+                    // Une équipe ou un athlète anonyme n'a pas de profil d'athlète.
                     <span className="font-semibold text-[#17202E]">{result.nom_athlete}</span>
                   ) : (
                     <Link

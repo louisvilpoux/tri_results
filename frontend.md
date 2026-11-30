@@ -534,10 +534,15 @@ Réalisés
 - Page **Confidentialité** (`/confidentialite`, `app/confidentialite/page.tsx`, 30/11/2026), liée depuis le pied de
   page, la note de « Mon suivi » et le sitemap. Éditeur : Louis Vilpoux à titre personnel ; contact
   `contact@ranked.coach`. Décrit : résultats publics des athlètes (sources, intérêt légitime, **retrait du nom
-  sur demande** — promesse faite sur la page, le masquage reste à construire dans `transform/`), les trois
+  sur demande**, fait par `transform/retraits.sql`, procédure dans `deploiement.md`), les trois
   cookies de « Mon suivi » (noms et limites lus dans `lib/suivi.ts`), Umami Cloud sans cookie, Sentry (région
   UE, sans IP ni cookies), Brevo pour les retours, hébergement OVH en France, droits et CNIL. À mettre à jour
   avec le site (nouveau cookie, nouveau service tiers) et changer `UPDATED_ON`.
+- **Athlète anonyme** (nom retiré à sa demande, 30/11/2026, voir `transform/retraits.sql`) : l'API renvoie ses
+  lignes de classement sous « Athlète anonyme » avec `athlete_id: null` et `anonyme: true` (`RaceResult`,
+  `PodiumLeader`) ; le tableau de classement (`results-table.tsx`), la carte de format (`race-format-card.tsx`) et
+  le simulateur « Et moi ? » affichent alors le nom sans lien, comme une équipe. Son profil est en 404 ; il
+  n'apparaît ni dans la recherche, ni dans les suggestions, ni dans le sitemap, ni dans les rivaux.
 - Page **Mentions légales** (`/mentions-legales`, `app/mentions-legales/page.tsx`, 30/11/2026), liée depuis le pied de
   page, la page Confidentialité et le sitemap : éditeur et directeur de la publication (Louis Vilpoux, particulier,
   contact `contact@ranked.coach`, sans adresse postale), hébergeur (OVH SAS, Roubaix), origine des résultats et

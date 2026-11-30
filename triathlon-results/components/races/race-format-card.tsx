@@ -11,8 +11,8 @@ function LeaderLine({ label, leader }: { label: string; leader: PodiumLeader }) 
     <div className="flex items-center justify-between gap-3 text-sm">
       <div className="min-w-0">
         <p className="text-xs font-semibold text-gray-400">{label}</p>
-        {leader.equipe ? (
-          // Une équipe n'a pas de profil d'athlète.
+        {leader.equipe || leader.athlete_id === null ? (
+          // Une équipe ou un athlète anonyme n'a pas de profil d'athlète.
           <p className="truncate font-semibold text-[#17202E]">{leader.nom_athlete ?? "Équipe"}</p>
         ) : (
           <Link

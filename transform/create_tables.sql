@@ -52,7 +52,9 @@ CREATE TABLE athletes (
     cat_initial TEXT,
     sexe TEXT,
     nb_races INT,
-    athlete_key TEXT
+    athlete_key TEXT,
+    -- nom retiré à la demande de l'athlète (retraits.sql) : pas de profil, ni dans la recherche
+    anonyme BOOLEAN NOT NULL DEFAULT false
 );
 
 CREATE TABLE results (
@@ -79,6 +81,9 @@ CREATE TABLE results (
     -- temps intermédiaires publiés par la source mais incohérents, retirés (segments vidés) :
     -- signalé sur la page de classement et dans la progression (voir segments_prolivesport.sql)
     segments_retires BOOLEAN NOT NULL DEFAULT false,
+    -- nom retiré à la demande de l'athlète ou de l'équipe (retraits.sql) : la ligne reste dans
+    -- le classement, sans nom, club ni lien
+    anonyme BOOLEAN NOT NULL DEFAULT false,
     -- club de l'athlète à cette épreuve (nettoyé dans raw_data.sql) ; sert au club actuel
     -- affiché sur le profil (voir athletes_club.sql)
     club TEXT,

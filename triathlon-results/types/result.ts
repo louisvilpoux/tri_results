@@ -2,12 +2,15 @@
 
 export interface RaceResult {
   id: number;
-  athlete_id: number;
+  /** null : athlète anonyme (nom retiré à sa demande), sans profil. */
+  athlete_id: number | null;
   epreuve_id: number;
   nom_athlete: string;
   sexe: string | null;
   /** Résultat d'une équipe (bike&run, relais) : pas de profil d'athlète. */
   equipe: boolean;
+  /** Nom retiré à la demande de l'athlète ou de l'équipe : « Athlète anonyme », sans lien. */
+  anonyme: boolean;
   cat: string | null;
   /** Catégorie telle que publiée par la source (« MS3 », « M30-34 », « S3M », « 1/MJU »…). */
   categorie: string | null;

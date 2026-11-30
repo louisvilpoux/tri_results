@@ -199,3 +199,36 @@ ne change pas), et déclarer le domaine dans Umami.
   l'API attendent au lieu d'échouer. Testé contre une base locale : les tests des routes de l'API
   passent sur la copie ; ceux qui vérifient les fonctions et tables du pipeline (`categorie_fftri`,
   `epreuve_format`, `sous_classements`…) échouent, normal puisque ces objets restent en local.
+
+## Retirer le nom d'un athlète
+
+La page `/confidentialite` promet de retirer le nom d'un athlète des pages du site sur demande
+écrite à `contact@ranked.coach`. Le retrait se fait dans la base locale (`transform/retraits.sql`),
+puis la production reçoit une copie sans le nom.
+
+1. **Recevoir la demande** : vérifier qu'elle vient de la personne (adresse cohérente, ou
+   précision demandée en cas de doute) et récupérer le lien du profil (`/athletes/{id}`) ; à
+   défaut, le retrouver par la recherche du site. Pour une équipe (bike&run, relais, sans profil) :
+   le lien du classement (`/races/{id}`) et le nom de l'équipe tel qu'affiché.
+2. **Ajouter la ligne** à `transform/retraits_athletes.csv` (`athlete_id;date_demande;note`, ex.
+   `375596;2026-12-02;demande par e-mail`) ou à `transform/retraits_equipes.csv`
+   (`epreuve_id;nom_equipe;date_demande;note`). Séparateur « ; ». Pas de nom ni d'adresse e-mail
+   dans `note` : le fichier est versionné et doit lui-même ne rien dire de la personne.
+3. **Reconstruire** : `python ./transform/run_sql.py`. Un id inconnu ou une équipe introuvable
+   arrête la reconstruction avec un message (rien n'est modifié) : corriger la ligne et relancer.
+   Vérifier en local que `/athletes/{id}` répond 404 et que le classement affiche « Athlète
+   anonyme ».
+4. **Publier** : `deploy/sauvegarder_base_locale.sh` puis `deploy/publier_donnees.sh`, puis
+   committer le CSV sur `dev` (et le reporter sur `main` à la prochaine mise en production).
+5. **Répondre** à la personne. Les moteurs de recherche gardent la page quelque temps : le profil
+   répondant 404, on peut en accélérer le retrait avec l'outil « Supprimer le contenu obsolète »
+   de Google, ou lui indiquer de le faire.
+
+La ligne reste dans le CSV : elle s'applique à chaque reconstruction, même après une fusion
+d'athlètes (l'id suit sa redirection). Le nom reste dans les tables brutes et `ids_stables` de la
+base locale, qui ne sont jamais publiées.
+
+**Première mise en production** (30/11/2026) : la colonne `anonyme` des tables `athletes` et
+`results` n'existe en production qu'après une publication des données. Publier les données
+(`deploy/publier_donnees.sh`, la colonne en plus ne gêne pas l'API actuelle) **avant** de pousser
+sur `main` le code de l'API qui la lit, sinon l'API répond 500.

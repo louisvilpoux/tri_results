@@ -67,6 +67,8 @@ class Athlete(Base):
     nb_races = Column(Integer)
     # Nom en minuscules, sans accents, mots triés (transform/athletes.sql) : sert à la recherche.
     athlete_key = Column(String)
+    # Nom retiré à la demande de l'athlète (transform/retraits.sql) : ni profil, ni recherche.
+    anonyme = Column(Boolean)
     results = relationship("Result", back_populates="athlete")
 
 
@@ -92,6 +94,9 @@ class Result(Base):
     # Temps intermédiaires publiés par la source mais incohérents, retirés dans transform/
     # (segments_prolivesport.sql : somme différente du total, transitions plus longues que le vélo)
     segments_retires = Column(Boolean)
+    # Nom retiré à la demande de l'athlète ou de l'équipe (transform/retraits.sql) : la ligne
+    # reste dans le classement sous « Athlète anonyme », sans lien vers un profil.
+    anonyme = Column(Boolean)
     type_epreuve = Column(String(50))
     format_epreuve = Column(String(50))
     year_epreuve = Column(String(50))
@@ -412,7 +417,11 @@ def get_result_sort_expression(sort_by: RaceResultSortBy) -> ColumnElement:
     return column
 
 
-# response_model=None : les items sont des objets ORM sérialisés tels quels par FastAPI.
+def public_result(result: Result) -> dict[str, Any]:
+    """Ligne de classement telle que publiée : sans lien vers le profil d'un athlète anonyme."""
+    return result_to_dict(result) | ({"athlete_id": None} if result.anonyme else {})
+
+
 @app.get("/races/{race_id}/results", response_model=None)
 def get_race_results(
     race_id: int,
@@ -447,7 +456,7 @@ def get_race_results(
     direction = desc if order == "desc" else asc
     query = query.order_by(direction(sort_expression).nulls_last(), Result.id.asc())
 
-    items = query.offset(offset).limit(limit).all()
+    items = [public_result(result) for result in query.offset(offset).limit(limit)]
     has_next = (offset + limit) < total
 
     return {
@@ -692,6 +701,7 @@ def get_race_times(race_id: int, db: Session = Depends(get_db)) -> dict[str, Any
             Result.athlete_id,
             Result.nom_athlete,
             Result.equipe,
+            Result.anonyme,
             Result.clt,
             Result.sexe,
             Result.categorie_fftri.label("categorie"),
@@ -722,8 +732,8 @@ def get_race_times(race_id: int, db: Session = Depends(get_db)) -> dict[str, Any
         ],
         "athletes": [
             {
-                # une équipe n'a pas de profil : pas de lien
-                "athlete_id": None if row.equipe else row.athlete_id,
+                # une équipe ou un athlète anonyme n'a pas de profil : pas de lien
+                "athlete_id": None if row.equipe or row.anonyme else row.athlete_id,
                 "nom": " ".join((row.nom_athlete or "").split()),
                 "clt": row.clt,
                 "sexe": row.sexe if row.sexe in ("M", "F") else None,
@@ -870,6 +880,7 @@ def get_podium_leaders(
             Result.athlete_id,
             Result.nom_athlete,
             Result.equipe,
+            Result.anonyme,
             Result.total_time,
             Result.temps_suspect,
         )
@@ -882,7 +893,8 @@ def get_podium_leaders(
 
     return {
         row.epreuve_id: {
-            "athlete_id": row.athlete_id,
+            # athlète anonyme (transform/retraits.sql) : pas de lien vers un profil
+            "athlete_id": None if row.anonyme else row.athlete_id,
             "nom_athlete": " ".join((row.nom_athlete or "").split()) or None,
             "equipe": row.equipe,
             "total_time": row.total_time if is_valid_time(row.total_time) else None,
@@ -1027,11 +1039,14 @@ def list_athletes(
 def athlete_results(athlete_id: int) -> Select:
     """Résultats individuels d'un athlète (athlete_id = unified_id) ; les résultats d'équipe
     (bike&run, relais) ne sont rattachés à aucune personne, et ceux d'un sous-classement sont
-    déjà comptés dans une autre épreuve du même jour."""
+    déjà comptés dans une autre épreuve du même jour. Un athlète anonyme (nom retiré à sa
+    demande, transform/retraits.sql) n'en a aucun : pas de profil, de duel, de rivaux ni de
+    courses à venir."""
     return select(Result).where(
         Result.athlete_id == athlete_id,
         Result.equipe.is_(False),
         Result.sous_classement.is_(False),
+        Result.anonyme.is_(False),
     )
 
 
@@ -1403,8 +1418,8 @@ def get_athlete_races(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db)
 ):
-    filters = [Result.athlete_id == athlete_id]
-    
+    filters = [Result.athlete_id == athlete_id, Result.anonyme.is_(False)]
+
     if year_epreuve:
         filters.append(Result.year_epreuve == year_epreuve)
     if type_epreuve:
@@ -1531,7 +1546,8 @@ def search_athletes_page(
     `club_words`, 475, car « US LILLE TRIATHLON »… contiennent aussi les mots)."""
     # nb_races n'est renseigné que pour les athlètes ayant des résultats
     # (transform/nb_races.sql) : on écarte les autres (souvent des équipes de relais).
-    sexe_filter = [Athlete.sexe == sexe] if sexe else []
+    # athlète anonyme (nom retiré à sa demande, transform/retraits.sql) : jamais listé
+    athlete_filter = [Athlete.anonyme.is_(False), *([Athlete.sexe == sexe] if sexe else [])]
     club_conditions = [contains_word(club_key(), word) for word in club_words or []]
     if exact_club is not None:
         club_conditions.append(Athlete.club == exact_club)
@@ -1549,7 +1565,7 @@ def search_athletes_page(
         matching = (
             select(Athlete.unified_id, func.max(Athlete.nb_races).label("nb_races"))
             .where(
-                *sexe_filter,
+                *athlete_filter,
                 *club_filter,
                 *(contains_word(Athlete.athlete_key, word) for word in words),
             )
@@ -1561,7 +1577,7 @@ def search_athletes_page(
         # Sans recherche, la ligne de référence (id = unified_id) suffit : beaucoup plus rapide.
         matching = (
             select(Athlete.unified_id, Athlete.nb_races)
-            .where(Athlete.id == Athlete.unified_id, Athlete.nb_races.isnot(None), *sexe_filter)
+            .where(Athlete.id == Athlete.unified_id, Athlete.nb_races.isnot(None), *athlete_filter)
             .subquery()
         )
     total = (db.scalar(select(func.count()).select_from(matching)) or 0) if with_total else None
@@ -2084,7 +2100,11 @@ def athletes_with_profile() -> Select:
     """Id des athlètes qui ont un profil (au moins un résultat individuel), par id croissant."""
     return (
         select(Result.athlete_id)
-        .where(Result.equipe.is_(False), Result.sous_classement.is_(False))
+        .where(
+            Result.equipe.is_(False),
+            Result.sous_classement.is_(False),
+            Result.anonyme.is_(False),
+        )
         .distinct()
         .order_by(Result.athlete_id)
     )
@@ -2358,6 +2378,7 @@ def get_rivals(
             other.athlete_id != athlete_id,
             other.equipe.is_(False),
             other.sous_classement.is_(False),
+            other.anonyme.is_(False),
         )
         .group_by(other.athlete_id)
         .having(races >= MIN_RIVAL_RACES)
