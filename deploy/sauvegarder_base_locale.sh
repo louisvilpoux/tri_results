@@ -31,7 +31,7 @@ FICHIER="$SAUVEGARDE_DIR/tri_results_$(date +%Y-%m-%d_%H%M%S).dump"
 EN_COURS="$FICHIER.en_cours"
 trap 'rm -f "$EN_COURS"' EXIT
 
-echo "Sauvegarde de la base locale vers $FICHIER…"
+echo "Sauvegarde de la base locale vers ${FICHIER}…"
 debut=$SECONDS
 pg_dump --format=custom --file="$EN_COURS" "$LOCAL_DB_URL"
 
