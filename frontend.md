@@ -230,7 +230,10 @@ Réalisés
       qu'elle est comprise dans les autres segments (U20).
     - « Et moi ? » (23/11/2026) : simulateur sous les repères (`components/results/race-simulator.tsx`), replié par
       défaut. L'utilisateur saisit ses temps (natation, T1, vélo, T2, course à pied ; course 1, vélo, course 2 en
-      duathlon ; « 1:35:00 » ou « 32:00 », temps mal écrit signalé sous sa case) ; le total est la somme des
+      duathlon ; « 1:35:00 » ou « 32:00 », temps mal écrit signalé sous sa case ; le clavier numérique des
+      téléphones n'ayant pas « : », « . », « , » et l'espace en tiennent lieu, et des chiffres seuls se lisent par
+      paires depuis la droite, « 13500 » → 1:35:00, « 3200 » → 32:00, remis au format hh:mm:ss en quittant la
+      case, 30/11/2026) ; le total est la somme des
       segments (transitions comprises si remplies), ou celui qu'il saisit. Il voit, pour le total puis chaque
       segment : place (1 + classés plus rapides) sur le nombre de classés, top %, écart au premier et à la médiane ;
       en option, sa place chez les hommes ou les femmes et dans une catégorie ; et les athlètes juste devant et

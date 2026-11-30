@@ -21,11 +21,23 @@ type SexeFilter = "" | "M" | "F";
 
 /**
  * Temps saisi → secondes : « 1:35:00 » (h:mm:ss) ou « 95:00 », « 32:00 » (minutes:secondes).
- * null si la case est vide, undefined si le temps est mal écrit.
+ * Le clavier numérique des téléphones n'a pas « : » : « . », « , » et l'espace en tiennent
+ * lieu, et des chiffres seuls se lisent par paires depuis la droite (« 13500 » → 1:35:00,
+ * « 3200 » → 32:00 ; au moins 3 chiffres). null si la case est vide, undefined si le temps est
+ * mal écrit.
  */
 function parseTime(text: string): number | null | undefined {
-  const value = text.trim();
+  let value = text.trim().replace(/[.,\s]+/g, ":");
   if (!value) return null;
+  if (/^\d{3,6}$/.test(value)) {
+    // chiffres seuls : secondes, minutes, puis heures, en partant de la droite
+    value = value.replace(/(\d{1,2})(\d{2})(\d{2})$|(\d{1,2})(\d{2})$/, (...groups) =>
+      groups
+        .slice(1, 6)
+        .filter((group) => group !== undefined)
+        .join(":")
+    );
+  }
   const match = value.match(/^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/);
   if (!match) return undefined;
   const parts = match.slice(1).filter((part) => part !== undefined).map(Number);
@@ -562,13 +574,25 @@ function TimeInput({
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
+        // Saisie sans « : » (clavier numérique du téléphone) : remise au format hh:mm:ss en
+        // quittant la case, pour que l'on voie comment le temps a été lu.
+        onBlur={() => {
+          const seconds = parseTime(value);
+          if (typeof seconds === "number" && !/^\d{1,3}:\d{2}(:\d{2})?$/.test(value.trim())) {
+            onChange(formatTime(seconds));
+          }
+        }}
         aria-label={label}
         aria-invalid={invalid}
         className={`mt-1 w-full rounded-lg border px-3 py-2 font-mono text-sm text-[#17202E] ${
           invalid ? "border-red-400" : "border-gray-200"
         }`}
       />
-      {invalid && <span className="mt-1 block font-normal text-red-600">Format : 1:35:00</span>}
+      {invalid && (
+        <span className="mt-1 block font-normal text-red-600">
+          Format : 1:35:00, ou 13500 sans « : »
+        </span>
+      )}
     </label>
   );
 }
