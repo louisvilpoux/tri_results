@@ -531,6 +531,14 @@ Réalisés
       (« /duel?a=12&b={id} ») pour qu'une suggestion mène ailleurs qu'au profil ; Entrée sans suggestion, ou
       sans JavaScript, envoie `q` à la page, qui liste les athlètes trouvés (`athlete-choices.tsx`).
 
+- Page **Confidentialité** (`/confidentialite`, `app/confidentialite/page.tsx`, 30/11/2026), liée depuis le pied de
+  page, la note de « Mon suivi » et le sitemap. Éditeur : Louis Vilpoux à titre personnel ; contact
+  `contact@ranked.coach`. Décrit : résultats publics des athlètes (sources, intérêt légitime, **retrait du nom
+  sur demande** — promesse faite sur la page, le masquage reste à construire dans `transform/`), les trois
+  cookies de « Mon suivi » (noms et limites lus dans `lib/suivi.ts`), Umami Cloud sans cookie, Sentry (région
+  UE, sans IP ni cookies), Brevo pour les retours, hébergement OVH en France, droits et CNIL. À mettre à jour
+  avec le site (nouveau cookie, nouveau service tiers) et changer `UPDATED_ON`.
+
 En cours :
 - rien.
 

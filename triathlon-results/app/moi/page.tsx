@@ -390,7 +390,10 @@ function PrivacyNote() {
   return (
     <p className="text-xs text-gray-500">
       Sans compte : ton profil et tes courses à venir sont gardés dans un cookie de ce site, sur
-      cet appareil seulement. Rien n’est enregistré sur nos serveurs.
+      cet appareil seulement. Rien n’est enregistré sur nos serveurs.{" "}
+      <Link href="/confidentialite" className="underline hover:text-[#FC6B32]">
+        Confidentialité
+      </Link>
     </p>
   );
 }

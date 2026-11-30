@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/` },
     { url: `${SITE_URL}/races` },
     { url: `${SITE_URL}/athletes` },
+    { url: `${SITE_URL}/confidentialite` },
     ...events.map((event) => ({
       url: `${SITE_URL}/races/${event.id}`,
       lastModified: lastModified(event.date),

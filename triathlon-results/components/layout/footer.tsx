@@ -16,8 +16,11 @@ export function Footer() {
           Les résultats des sports d’endurance, réunis au même endroit.
         </p>
 
-        <p className="text-xs text-gray-400">
-          © {year} RANKED
+        <p className="flex items-center gap-4 text-xs text-gray-400">
+          <Link href="/confidentialite" className="hover:text-[#FC6B32]">
+            Confidentialité
+          </Link>
+          <span>© {year} RANKED</span>
         </p>
       </div>
     </footer>
