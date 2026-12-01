@@ -4,6 +4,10 @@ sources/fftri_t2_area
 sources/prolivesport
 sources/protiming
 sources/timingzone
+sources/sporkrono
+sources/breizhchrono
+sources/gerardmer
+sources/__pycache__
 .ipynb_checkpoints
 chrono
 api/__pycache__

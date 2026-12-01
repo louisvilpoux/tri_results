@@ -120,6 +120,12 @@ INSERT INTO alias_courses (alias, nom_garde) VALUES
     ('T974', 'T97.4'),
     -- Beauvais : la source écrit « l'argentine » (D7, retour utilisateur du 23/11/2026)
     ('Triathlon de l''argentine - Beauvais', 'Triathlon de l''Argentine - Beauvais'),
+    -- Chamouille (Aisne) : fftri_t2_area nomme la course d'après son adresse
+    -- (« calendrier/triathlon-de-chamouille/ ») ; son nom est Triathlon du Chemin des Dames
+    -- (sporkrono, son chronométreur), sous lequel les utilisateurs la cherchent (01/12/2026)
+    ('Triathlon de Chamouille', 'Triathlon du Chemin des Dames'),
+    -- breizhchrono : swimruns 2026 publiés sous une fiche « Versailles Triathlon Festival horaires »
+    ('Versailles Triathlon Festival (Horaires)', 'Versailles Triathlon Festival'),
     -- timingzone : fautes de frappe, sponsor ou variantes du nom d'une année sur l'autre
     ('Traithlon de Carqueiranne', 'Triathlon de Carqueiranne'),
     ('Triathlon de Carquerianne', 'Triathlon de Carqueiranne'),
@@ -152,14 +158,16 @@ WHERE nom_course_cle(n.nom) = nom_course_cle(a.alias);
 DROP TABLE alias_courses;
 
 
--- 2. Noms tout en minuscules (ceux de fftri_t2_area) mis en forme, comme ceux de timingzone,
--- tout en majuscules (« TRIATHLON DE HYERES » → « Triathlon de Hyeres », « SWIM RUN CÔTE
--- D’AZUR » → « Swim Run Côte d’Azur »).
+-- 2. Noms tout en minuscules (ceux de fftri_t2_area) mis en forme, comme ceux de timingzone et
+-- sporkrono, tout en majuscules (« TRIATHLON DE HYERES » → « Triathlon de Hyeres », « SWIM RUN
+-- CÔTE D’AZUR » → « Swim Run Côte d’Azur », « TRIATHLON DU CHEMIN DES DAMES »), et ceux de
+-- breizhchrono qui le sont.
 UPDATE noms
 SET nom = nom_course_lisible(lower(nom))
 WHERE nom = lower(nom)
    OR (nom = upper(nom)
-       AND nom IN (SELECT name_epreuve FROM raw_data WHERE source = 'timingzone'));
+       AND nom IN (SELECT name_epreuve FROM raw_data
+                   WHERE source IN ('timingzone', 'sporkrono', 'breizhchrono')));
 
 
 -- 3. Un seul nom par clé : celui avec des majuscules, puis avec des accents, puis le plus

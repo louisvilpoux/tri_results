@@ -63,6 +63,19 @@ def categorie_fftri(source: str, cat: str | None) -> str | None:
         ("timingzone", "1_) PO", "PO"),
         ("timingzone", "1_) 30-34", "S3"),
         ("timingzone", "_ V1M", "V1"),
+        # sporkrono (01/12/2026) : sexe à la fin ou absent, masters FFA
+        ("sporkrono", "SEM", "SE"),
+        ("sporkrono", "VE", "VE"),
+        ("sporkrono", "M1M", "V1"),
+        ("sporkrono", "MI", "MI"),
+        ("sporkrono", "S3", "S3"),
+        # gerardmer (ChronoRace) : H ou G (garçon) à la fin, « SH » / « VF » sans niveau
+        ("gerardmer", "S2H", "S2"),
+        ("gerardmer", "V1F", "V1"),
+        ("gerardmer", "BEG", "BE"),
+        ("gerardmer", "CAF", "CA"),
+        ("gerardmer", "SH", "SE"),
+        ("gerardmer", "VF", "VE"),
     ],
 )
 def test_categories_des_sources(source: str, cat: str, expected: str) -> None:
@@ -85,6 +98,7 @@ def test_categories_des_sources(source: str, cat: str, expected: str) -> None:
         ("timingzone", "4__49"),
         ("timingzone", "PRO"),
         ("prolivesport", "R"),
+        ("gerardmer", "ELM"),
         ("fftri_t2_area", None),
         ("fftri_t2_area", ""),
     ],

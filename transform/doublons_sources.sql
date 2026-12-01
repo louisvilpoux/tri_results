@@ -1,5 +1,5 @@
 -- Épreuves présentes à la fois chez fftri_t2_area et chez une autre source (prolivesport,
--- chronoweb, protiming, timingzone).
+-- chronoweb, protiming, timingzone, sporkrono, breizhchrono, gerardmer).
 --
 -- Une même épreuve peut être chronométrée par prolivesport ou chronoweb et publiée par
 -- fftri_t2_area, sous deux noms différents (« Triathlon Etaples » / « triathlon d etaples sur
@@ -35,8 +35,12 @@ communs AS (
     FROM results s
     JOIN results f
       ON f.athlete_id = s.athlete_id
-     AND abs(f.date_epreuve::date - s.date_epreuve::date) <= 1
-    WHERE s.source IN ('prolivesport', 'chronoweb', 'protiming', 'timingzone')
+     -- breizhchrono date toutes les épreuves d'un événement de plusieurs jours à son premier jour
+     -- (Frenchman 2024 : 08/05 pour des épreuves courues les 10 et 11/05) : 4 jours d'écart admis
+     AND abs(f.date_epreuve::date - s.date_epreuve::date)
+         <= CASE WHEN s.source = 'breizhchrono' THEN 4 ELSE 1 END
+    WHERE s.source IN ('prolivesport', 'chronoweb', 'protiming', 'timingzone', 'sporkrono',
+                       'breizhchrono', 'gerardmer')
       AND f.source = 'fftri_t2_area'
     GROUP BY s.source, s.epreuve_id, f.epreuve_id
 )

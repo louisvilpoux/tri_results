@@ -203,6 +203,74 @@ nom_de_la_source :
        enregistré ainsi chez RACE RESULT. Triathlon des jeunes d'Antibes 2024 presque entier, quelques
        lignes ailleurs (Funny Day, Carqueiranne, swimruns). Les temps abîmés sont vidés ; les noms restent.
 
+- sporkrono, breizhchrono, gerardmer (ajoutées le 01/12/2026) : leurs `*_organize.py` réutilisent la
+  fonction `organise` de timingzone_organize.py (reconnaissance des colonnes à leur libellé) ; leurs
+  CSV ont donc les colonnes de timingzone_0 et suivent les mêmes règles SQL (`timingzone_discipline`,
+  `timingzone_team_name`, un seul bloc dans raw_data.sql pour les trois tables raw_).
+  Chaque `*_organize.py` ramène seulement d'abord les libellés propres à la source à ceux qu'organise
+  connaît (« Temps Officiel » → « Temps », « Sexe » → « H/F »…).
+
+- sporkrono (chronométreur du Nord-Est : Alsace, Lorraine, Aisne ; Triathlon du Chemin des Dames).
+    1. sporkrono_links.py : API GraphQL du site (`https://api.sporkrono.fr/graphql`, requête `editions`,
+       celle de la page Résultats) → url/urls.csv, une ligne par événement RACE RESULT (`idRaceResult`)
+       des courses de type TRIATHLON (triathlons, duathlons, aquathlons, bike & run) ou dont le nom
+       parle d'un de ces sports. Un événement RACE RESULT partagé par plusieurs fiches (une par jour :
+       Elsassman, Festrival) n'est gardé qu'une fois. 127 événements le 01/12/2026, 2019 à 2026.
+    2. sporkrono.py : un CSV par épreuve dans `raw/` (`{slug}_rr{id}_{épreuve}.csv`), avec les fonctions
+       RACE RESULT de timingzone.py. Sporkrono publie une seule liste pour toutes les épreuves
+       (« En ligne|Final ») : elle est filtrée comme sur le site, paramètre `f` = « épreuve\f<Ignore>\f
+       <Ignore> » (le paramètre `contest` répond 404). Seul le temps total est publié, pas les temps par
+       discipline. « Sexe » : F quand la ligne est colorée pour une femme. Épreuves d'un autre sport
+       ignorées (cyclo-cross « CX U15 HOMME » du Brumath Cross Day, « 5KM », « PADDLE RUN »).
+       Événements anciens à une liste par épreuve (« Classements|Classement général » : Duathlon de
+       Betschdorf 2019, Champman 2019…) ou dont la liste filtrée répond 404 : lus comme timingzone
+       (`liste_classement`, qui compare maintenant « Contest » en texte : il est parfois un nombre).
+       Le 01/12/2026 : 568 CSV, 55 358 lignes ; 8 événements non lus (Bretzel Ultra Tri, classements
+       combinés ; Yotta XP Xefi 2025 ; Triathlon de Bischwiller 2025, délai dépassé : relancer).
+    3. sporkrono_organize.py : `raw/` → `sporkrono_0/`. Libellés variables d'un événement à l'autre :
+       « Arrivée » → temps ; « Club/Equipe », « Club/Team », « Team » → club, ou équipiers dans une épreuve
+       de relais.
+
+- breizhchrono (chronométreur breton, aussi en Île-de-France et Gironde : Versailles Triathlon Festival,
+  Frenchman).
+    1. breizhchrono_links.py : liste des événements de https://resultats.breizhchrono.com (20 par page,
+       2017 à aujourd'hui, tous sports), puis la page de chaque événement : ses épreuves et le lieu
+       (« … - 78000 - Versailles » → « Versailles (78000) »). Le site ne dit pas le sport : on garde les
+       épreuves dont le nom, ou celui de l'événement, parle de triathlon, duathlon, aquathlon, swimrun ou
+       bike & run → url/urls.csv (une ligne par épreuve, `sport_dans_nom` si l'épreuve elle-même le dit).
+    2. breizhchrono.py : export CSV de chaque épreuve (`…/{épreuve}/export`, ISO-8859-1, « ; ») → `raw/`.
+       Une épreuve retenue seulement par le nom de l'événement n'est gardée qu'avec des temps d'au moins
+       deux disciplines (« Défi du Dauphin », natation, et « Cross Trianon », course à pied, du Versailles
+       Triathlon Festival sont écartés).
+       Le 01/12/2026 : 1 671 épreuves de 337 événements dans urls.csv, 1 433 CSV (232 écartées).
+    3. breizhchrono_organize.py : `raw/` → `breizhchrono_0/` ; « Nom » + « Prénom » réunis (duos « A/B »
+       avec « . » en prénom → équipiers), « Classement » (sinon le « Statut » : ABANDON…) → rang,
+       « Temps Officiel » (sinon « Temps Réel ») → temps, segments sous leurs libellés variés (« Chg
+       Nat. », « Transition 1 » → T1…), club vidé quand c'est la ville (« LYON (69000) »). Un classement
+       publié sous deux fiches (« Versailles Triathlon Festival 2024 » et « … Swimrun 2024 ») n'est
+       repris qu'une fois. 1 427 fichiers, 251 583 lignes.
+       Dates : un événement de plusieurs jours est daté à son premier jour (Frenchman 2024 : 08/05 pour
+       des épreuves des 10 et 11/05) ; doublons_sources.sql admet donc 4 jours d'écart pour cette source.
+       Formats : les noms d'épreuve sans distance (« Triathlon du Roi », « Triathlon des Suisses » du
+       Versailles Triathlon Festival) n'ont pas de format (83 épreuves sur 1 279).
+
+- gerardmer (Triathlon de Gérardmer, page https://triathlondegerardmer.com/resultats/).
+    1. gerardmer.py : les liens de la page vont vers ACN Timing, qui lit l'API ChronoRace :
+       `results.chronorace.be/api/results/generic/uci/{contexte}/dh?key=cms` (arbre des classements de
+       l'édition, contexte « 20240907_gerardmer ») puis `…/table/search/{contexte}/{clé}?pageSize=5000`
+       (classement entier, temps des disciplines en millisecondes). Épreuves gardées : XL → format L
+       (1,9 / 90 / 21 km, comme fftri_t2_area pour 2001 à 2018), Distance Olympique → M, Découverte → S,
+       TriKids (12-15 ans) → JEUNES. Mini-TriKids et SuperKids non gardés. Nom de course « Triathlon de
+       Gerardmer », celui de fftri_t2_area. 2022 à 2026 (20 épreuves, 21 913 lignes le 01/12/2026) ;
+       2019 et 2021 renvoient vers l'ancien site ChronoRace, qui ne publie plus ces classements.
+    2. gerardmer_organize.py : `raw/` → `gerardmer_0/` ; sexe tiré de la dernière lettre de la catégorie
+       (« S2H », « CAG » garçon → M ; « S2F » → F) ; temps des non-classés (DNF, DSQ) vidé, c'est celui de
+       leur dernier passage.
+
+- oxybol (www.oxybol.fr, Hénin-Beaumont…) : pas scrapé. Tout le site est derrière une vérification
+  anti-robot Cloudflare (réponse 403 « Just a moment… » le 01/12/2026). Seuls les fichiers de résultats
+  Wiclax (`glive.oxybol.fr/…/*.clax`) sont lisibles, à condition d'en connaître l'adresse.
+
 # Chargement de la donnée source dans la base de données
 Dossier : `load`
 1. create_table_to_pg : on vient créer pour chaque source de données la table raw_ dans laquelle la donnée sera écrite. On créé un schéma propre avec le bon nom de colonne et les timestamp nécessaires. Pour ce faire, on prend un fichier d'exemple pour chaque source de données : le premier CSV non vide (les fichiers sans résultat peuvent avoir un autre en-tête).
@@ -436,6 +504,11 @@ Dossier : `transform`
       Natureman 2025-2026, Trigames de Cagnes et de Mandelieu 2020-2022, Duathlon de Grasse, Hyères 2022,
       Roquebrune 2022, Provence Verte 2021, Challenge Cagnes 2023, Challenge Fréjus 2023). Restent 26 829
       résultats timingzone (254 épreuves), regroupés dans 27 courses, dont 11 partagées avec fftri_t2_area.
+      sporkrono, breizhchrono, gerardmer (01/12/2026) : 28 paires sporkrono et 96 breizhchrono retirées
+      (Frenchman Hourtin, Elsassman, Triathlon de Madine, Triathlon de Deauville…), aucune gerardmer
+      (fftri_t2_area s'arrête
+      en 2018). breizhchrono : dates à 4 jours près (événements de plusieurs jours datés au premier jour).
+      Les doublons entre deux sources autres que fftri_t2_area ne sont pas cherchés.
       Exécuté avant nb_races.sql.
     - lieux.sql : lieux des épreuves, déjà mis au format « Ville (code postal) » par `lieu_lisible` (raw_data.sql,
       toutes sources). Dans une course, les écritures d'une même ville sont ramenées à la plus complète ; une

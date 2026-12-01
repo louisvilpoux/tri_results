@@ -49,7 +49,8 @@ cur = conn.cursor()
 #     cur.execute(str_drop_query)
 #     conn.commit()
 
-sources = get_sources(["prolivesport", "protiming", "chronoweb", "fftri_t2_area", "timingzone"])
+sources = get_sources(["prolivesport", "protiming", "chronoweb", "fftri_t2_area", "timingzone",
+                       "sporkrono", "breizhchrono", "gerardmer"])
 
 drop = True
 for s in sources:

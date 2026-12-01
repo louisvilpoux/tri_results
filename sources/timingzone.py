@@ -107,7 +107,9 @@ def liste_classement(config: dict[str, Any], contest: str) -> dict[str, Any] | N
     ]
     for contest_liste in (contest, "0"):
         for liste in listes:
-            if liste["Contest"] == contest_liste:
+            # « Contest » est parfois un nombre (2) et non un texte ("2") : anciens événements
+            # RACE RESULT de Sporkrono (Duathlon de Betschdorf 2019)
+            if str(liste["Contest"]) == contest_liste:
                 return liste
     return None
 

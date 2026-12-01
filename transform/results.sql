@@ -104,7 +104,8 @@ CROSS JOIN LATERAL (
         THEN chronoweb_team_name(rfta.nom, rfta.club)
         WHEN rfta.source = 'protiming'
         THEN protiming_team_name(rfta.nom, r.type_epreuve, r.format_epreuve, r.format_initial)
-        WHEN rfta.source = 'timingzone'
+        -- sporkrono, breizhchrono et gerardmer : CSV au format de timingzone (raw_data.sql)
+        WHEN rfta.source IN ('timingzone', 'sporkrono', 'breizhchrono', 'gerardmer')
         THEN timingzone_team_name(rfta.nom, r.type_epreuve, r.format_epreuve, r.format_initial)
     END AS team_name
 ) t

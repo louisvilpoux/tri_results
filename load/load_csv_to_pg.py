@@ -18,7 +18,10 @@ input_files = list_files_folder("fftri_t2_area") | \
               list_files_folder("prolivesport") | \
               list_files_folder("chronoweb") |\
               list_files_folder("protiming") |\
-              list_files_folder("timingzone")
+              list_files_folder("timingzone") |\
+              list_files_folder("sporkrono") |\
+              list_files_folder("breizhchrono") |\
+              list_files_folder("gerardmer")
 
 conn = psycopg2.connect(
     dbname="tri_results",

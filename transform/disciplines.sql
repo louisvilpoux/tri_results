@@ -381,7 +381,8 @@ RETURNS text AS $$
 $$ LANGUAGE sql IMMUTABLE;
 
 
--- Discipline d'une épreuve timingzone, ou NULL si l'épreuve est exclue.
+-- Discipline d'une épreuve timingzone (et sporkrono, breizhchrono, gerardmer, qui ont la même
+-- colonne type_evenement), ou NULL si l'épreuve est exclue.
 -- timingzone range ses événements par sport (type_evenement : triathlon_duathlon_aquathlon ou
 -- swimrun, voir sources/timingzone_links.py) et nomme librement ses épreuves (« TRI M
 -- INDIVIDUEL », « AQUATHLON S », « SWIMRUN S DUO », « COURTE », « 6-9 ans »).
@@ -398,7 +399,8 @@ RETURNS text AS $$
 $$ LANGUAGE sql IMMUTABLE;
 
 
--- Nom affiché d'une équipe timingzone, ou NULL si la ligne est celle d'une seule personne.
+-- Nom affiché d'une équipe timingzone (et sporkrono, breizhchrono, gerardmer), ou NULL si la
+-- ligne est celle d'une seule personne.
 -- Mêmes règles que protiming (relais, bike&run, swimrun sauf « Solo »), plus les noms faits
 -- de plusieurs équipiers (« FOY Romain & HIRTZ Mathieu ») : sources/timingzone_organize.py
 -- les forme ainsi quand l'épreuve ne donne pas de nom d'équipe, notamment au Top de
@@ -420,12 +422,14 @@ $$ LANGUAGE sql IMMUTABLE;
 -- parfois le rang collé par chronoweb : « 1/MJU ») ; tranches d'âge Ironman « M30-34 », « M40 » ;
 -- prolivesport « S2 », « M1 » (masters FFA), « SE », « MA », « 4044 » ; protiming « S3M », « V2F »,
 -- « M1M », « MAH » (sexe à la fin), comme timingzone (« S2M », « M2M », « PUF », mais aussi
--- « PO », « 25-29 », « SEN » et « MAS » des swimruns). Codes rendus, sans le sexe (il est dans
--- la colonne sexe) :
+-- « PO », « 25-29 », « SEN » et « MAS » des swimruns), sporkrono (« SEM », « M1M », « VE ») et
+-- breizhchrono ; gerardmer (ChronoRace) « S2H », « BEG » (garçon), « SF » (senior sans niveau).
+-- Codes rendus, sans le sexe (il est dans la colonne sexe) :
 --   MP, PO, PU, BE, MI, CA, JU : jeunes (mini-poussins à juniors) ;
 --   S1 à S4 : seniors par tranche de 5 ans (20-24 à 35-39) ;
 --   V1 à V10 : masters (vétérans) par tranche de 5 ans (40-44 à 85-89) ; les masters FFA « M1 »
---   (40-44) de prolivesport, protiming et timingzone deviennent V1, « M0 » (35-39) S4 ;
+--   (40-44) de prolivesport, protiming, timingzone, sporkrono et breizhchrono deviennent V1,
+--   « M0 » (35-39) S4 ;
 --   SE, VE : senior ou master sans niveau publié (« MSE », « SE », « MA », tranche de 10 ans ou
 --   ouverte comme « 18-24 », « V5+ », « 50+ », « V40 »). Le niveau n'est pas deviné.
 -- NULL pour le reste (élite, PRO, open, handisport, relais, « HOM »/« FEM », espoirs, codes
@@ -448,18 +452,24 @@ BEGIN
             c := regexp_replace(c, '^\d*[_)]+', '');
         END IF;
     END IF;
-    IF source IN ('protiming', 'timingzone') THEN
+    IF source = 'gerardmer' THEN
+        -- ChronoRace (Triathlon de Gérardmer) : « BEG », « CAG », « MIG » (garçon) ; « SH », « SF »,
+        -- « VH », « VF » : senior ou vétéran sans niveau
+        c := regexp_replace(c, '[MFHG]$', '');
+        c := CASE c WHEN 'S' THEN 'SE' WHEN 'V' THEN 'VE' ELSE c END;
+    END IF;
+    IF source IN ('protiming', 'timingzone', 'sporkrono', 'breizhchrono') THEN
         c := regexp_replace(c, '[MFH]$', '');           -- sexe à la fin : « S3M », « PUH »
-        IF source = 'timingzone' THEN
+        IF source <> 'protiming' THEN
             -- timingzone : « SEN » (senior), « MAS » (master) des swimruns ; « JUN » (junior),
             -- « CAD » (cadet), « VET » (vétéran, sans niveau) de Natureman, Roquebrune,
-            -- Castellar (Q25)
+            -- Castellar (Q25). Mêmes codes possibles chez sporkrono et breizhchrono.
             c := CASE c
                 WHEN 'SEN' THEN 'SE' WHEN 'MAS' THEN 'VE' WHEN 'VET' THEN 'VE'
                 WHEN 'JUN' THEN 'JU' WHEN 'CAD' THEN 'CA' ELSE c
             END;
         END IF;
-    ELSIF source <> 'prolivesport' THEN
+    ELSIF source NOT IN ('prolivesport', 'gerardmer') THEN
         c := regexp_replace(c, '^[MF](?=.)', '');       -- sexe devant : « MS3 », « F40-44 »
     END IF;
 
@@ -470,7 +480,8 @@ BEGIN
     IF c = 'MA' OR c ~ '^V\d+\+$' OR c ~ '^V[4-9]0$' THEN
         RETURN 'VE';                                    -- master sans niveau
     END IF;
-    IF source IN ('prolivesport', 'protiming', 'timingzone') AND c ~ '^M([0-9]|10)$' THEN
+    IF source IN ('prolivesport', 'protiming', 'timingzone', 'sporkrono', 'breizhchrono')
+       AND c ~ '^M([0-9]|10)$' THEN
         RETURN CASE WHEN c = 'M0' THEN 'S4' ELSE 'V' || substr(c, 2) END;
     END IF;
 
