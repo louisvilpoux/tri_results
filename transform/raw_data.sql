@@ -269,9 +269,9 @@ t1 as t1_time, null as rang_t1, null as rang_course_t1, null as indice_performan
 bike as bike_time, null as rang_bike, null as rang_course_bike, null as indice_performance_bike,
 t2 as t2_time, null as rang_t2, null as rang_course_t2, null as indice_performance_t2,
 run as run_time, null as rang_run, null as rang_course_run, null as indice_performance_run,
--- sporkrono, breizhchrono et gerardmer (01/12/2026) : CSV mis au format de timingzone par
--- sources/{source}_organize.py (fonction organise de timingzone_organize.py), mêmes règles que
--- timingzone. Noms d'événement : « TRIATHLON DU CHEMIN DES DAMES » (sporkrono, tout en
+-- sporkrono, breizhchrono, gerardmer (01/12/2026) et ultratiming (02/12/2026) : CSV mis au
+-- format de timingzone par sources/{source}_organize.py (fonction organise de
+-- timingzone_organize.py), mêmes règles que timingzone. Noms d'événement : « TRIATHLON DU CHEMIN DES DAMES » (sporkrono, tout en
 -- majuscules, mis en forme par noms_epreuves.sql), « Versailles Triathlon Festival »
 -- (breizhchrono), « Triathlon de Gerardmer » (gerardmer, le nom fftri_t2_area) ; l'année
 -- éventuelle est retirée comme chez prolivesport.
@@ -290,6 +290,8 @@ from (
     SELECT *, 'breizhchrono' AS source FROM raw_breizhchrono_0
     UNION ALL
     SELECT *, 'gerardmer' AS source FROM raw_gerardmer_0
+    UNION ALL
+    SELECT *, 'ultratiming' AS source FROM raw_ultratiming_0
 ) s
 CROSS JOIN LATERAL (
     SELECT timingzone_discipline(format_epreuve, name_epreuve, type_evenement) AS discipline

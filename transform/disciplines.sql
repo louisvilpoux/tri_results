@@ -423,7 +423,10 @@ $$ LANGUAGE sql IMMUTABLE;
 -- prolivesport « S2 », « M1 » (masters FFA), « SE », « MA », « 4044 » ; protiming « S3M », « V2F »,
 -- « M1M », « MAH » (sexe à la fin), comme timingzone (« S2M », « M2M », « PUF », mais aussi
 -- « PO », « 25-29 », « SEN » et « MAS » des swimruns), sporkrono (« SEM », « M1M », « VE ») et
--- breizhchrono ; gerardmer (ChronoRace) « S2H », « BEG » (garçon), « SF » (senior sans niveau).
+-- breizhchrono ; gerardmer (ChronoRace) « S2H », « BEG » (garçon), « SF » (senior sans niveau) ;
+-- ultratiming : codes FFTRI des courses françaises (« S1M », « SeM ») ; les catégories belges
+-- (« M24 », « F40 », « M10 », « MU23 ») ne sont pas devinées (NULL) : « M10 » n'y est pas un
+-- master FFA.
 -- Codes rendus, sans le sexe (il est dans la colonne sexe) :
 --   MP, PO, PU, BE, MI, CA, JU : jeunes (mini-poussins à juniors) ;
 --   S1 à S4 : seniors par tranche de 5 ans (20-24 à 35-39) ;
@@ -458,7 +461,7 @@ BEGIN
         c := regexp_replace(c, '[MFHG]$', '');
         c := CASE c WHEN 'S' THEN 'SE' WHEN 'V' THEN 'VE' ELSE c END;
     END IF;
-    IF source IN ('protiming', 'timingzone', 'sporkrono', 'breizhchrono') THEN
+    IF source IN ('protiming', 'timingzone', 'sporkrono', 'breizhchrono', 'ultratiming') THEN
         c := regexp_replace(c, '[MFH]$', '');           -- sexe à la fin : « S3M », « PUH »
         IF source <> 'protiming' THEN
             -- timingzone : « SEN » (senior), « MAS » (master) des swimruns ; « JUN » (junior),

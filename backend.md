@@ -267,6 +267,28 @@ nom_de_la_source :
        (« S2H », « CAG » garçon → M ; « S2F » → F) ; temps des non-classés (DNF, DSQ) vidé, c'est celui de
        leur dernier passage.
 
+- ultratiming (chronométreur belge, aussi dans le nord et l'est de la France ; https://www.ultratiming.live,
+  ajouté le 02/12/2026). Le site (Next.js) lit l'API https://api.ultratiming.live (API Platform, JSON-LD).
+    1. ultratiming_links.py : `/events/last_results` (événements passés, 2 632 le 02/12/2026, 2018 à 2026,
+       tous sports), épreuves des sports Triathlon, Duathlon, Aquathlon, SwimRun, Run & Bike, Bike & Run ;
+       compétitions scolaires UNSS écartées → url/urls.csv (1 512 épreuves de 304 événements). L'API
+       répond parfois lentement : trois essais espacés (`get_json`).
+    2. ultratiming.py : `/events/{événement}/trials/{épreuve}/results` page par page → `raw/`, une ligne
+       par participation : « Rang » (rang, sinon le statut : DNF…), « Dossard », « Nom » (« RASKIN
+       Louis » ; équipiers d'un relais « A/B/C »), « Club », « Cat », « H/F » (EQ d'une équipe → vide),
+       « Temps » (finalTime en secondes), un temps par point intermédiaire (« Inter Natation »…).
+    3. ultratiming_organize.py : `raw/` → `ultratiming_0/` ; points intermédiaires ramenés aux segments
+       (« Natation », « Transition1 », « Vélo », « Transition2 », « Course » ; « T1 »/« T2 » seulement
+       s'il y a aussi natation ou vélo : dans un run & bike, ce sont des tours), relais en équipiers.
+       Lieu publié en texte libre, ramené à « Ville (code postal) » (`lieu`) : pays retiré (« (Fr) »,
+       « Belgique »), rue retirée, code postal belge à 4 chiffres ou français à 5 (« Rue de la Bruyere -
+       1315 Incourt 56 » → « Incourt (1315) ») ; sans code postal, la ville seule.
+       Statuts abrégés (DID_NOT_START → DNS, DID_NOT_FINISH et OUT_OF_RACE → DNF, DISQUALIFIED → DSQ).
+       Catégories : codes FFTRI des courses françaises reconnus (« S1M ») ; catégories belges (« M24 »,
+       « F40 », « M10 », « MU23 ») laissées sans catégorie FFTRI.
+       Le 02/12/2026 : 1 303 CSV, 90 456 lignes ; 1 200 épreuves en base, 8 retirées comme doublons de
+       fftri_t2_area.
+
 - oxybol (www.oxybol.fr, Hénin-Beaumont…) : pas scrapé. Tout le site est derrière une vérification
   anti-robot Cloudflare (réponse 403 « Just a moment… » le 01/12/2026). Seuls les fichiers de résultats
   Wiclax (`glive.oxybol.fr/…/*.clax`) sont lisibles, à condition d'en connaître l'adresse.

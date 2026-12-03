@@ -1,5 +1,5 @@
 -- Épreuves présentes à la fois chez fftri_t2_area et chez une autre source (prolivesport,
--- chronoweb, protiming, timingzone, sporkrono, breizhchrono, gerardmer).
+-- chronoweb, protiming, timingzone, sporkrono, breizhchrono, gerardmer, ultratiming).
 --
 -- Une même épreuve peut être chronométrée par prolivesport ou chronoweb et publiée par
 -- fftri_t2_area, sous deux noms différents (« Triathlon Etaples » / « triathlon d etaples sur
@@ -40,7 +40,7 @@ communs AS (
      AND abs(f.date_epreuve::date - s.date_epreuve::date)
          <= CASE WHEN s.source = 'breizhchrono' THEN 4 ELSE 1 END
     WHERE s.source IN ('prolivesport', 'chronoweb', 'protiming', 'timingzone', 'sporkrono',
-                       'breizhchrono', 'gerardmer')
+                       'breizhchrono', 'gerardmer', 'ultratiming')
       AND f.source = 'fftri_t2_area'
     GROUP BY s.source, s.epreuve_id, f.epreuve_id
 )

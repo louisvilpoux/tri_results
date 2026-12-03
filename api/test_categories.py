@@ -76,6 +76,10 @@ def categorie_fftri(source: str, cat: str | None) -> str | None:
         ("gerardmer", "CAF", "CA"),
         ("gerardmer", "SH", "SE"),
         ("gerardmer", "VF", "VE"),
+        # ultratiming (02/12/2026) : codes FFTRI des courses françaises
+        ("ultratiming", "S1M", "S1"),
+        ("ultratiming", "SeF", "SE"),
+        ("ultratiming", "MaM", "VE"),
     ],
 )
 def test_categories_des_sources(source: str, cat: str, expected: str) -> None:
@@ -99,6 +103,10 @@ def test_categories_des_sources(source: str, cat: str, expected: str) -> None:
         ("timingzone", "PRO"),
         ("prolivesport", "R"),
         ("gerardmer", "ELM"),
+        # catégories belges d'ultratiming, non devinées : « M10 » n'est pas un master FFA
+        ("ultratiming", "M10"),
+        ("ultratiming", "M24"),
+        ("ultratiming", "MU23"),
         ("fftri_t2_area", None),
         ("fftri_t2_area", ""),
     ],
