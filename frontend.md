@@ -431,6 +431,11 @@ Réalisés
         - `www.<domaine>` redirige (308, même chemin et paramètres) vers `SITE_URL` : règle
           `redirects` de `next.config.ts`, construite au build depuis `SITE_URL` (aucune sans elle,
           ni si elle est en www). Les URL canoniques évitaient déjà le contenu en double.
+        - Métadonnées dans le `<head>` pour les robots (`htmlLimitedBots`, `next.config.ts`) : par
+          défaut, Next.js 16 les envoie en fin de `<body>` (« streaming metadata »), Googlebot
+          compris, et Google ignorait le canonical des pages triées (`/athletes/{id}?sort_by=…`,
+          « Page en double sans URL canonique », Search Console, 08/12/2026). Liste par défaut de
+          Next.js plus `Googlebot` ; les visiteurs gardent le streaming.
 - Déploiement (26/11/2026) : `output: "standalone"` (`next.config.ts`) et `Dockerfile` pour Coolify
   sur un VPS OVH (voir `deploiement.md`). Les variables `NEXT_PUBLIC_*` et `SITE_URL` sont lues au
   build ; une variable vide prend sa valeur par défaut (`||`), car un argument de build Docker non
