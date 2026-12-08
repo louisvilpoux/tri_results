@@ -55,8 +55,10 @@ echo "    local :"
 psql "$LOCAL_DB_URL" --no-align --tuples-only --field-separator=' ' -c "$count_sql" \
     | sed 's/^/      /'
 echo "    production (vide au premier envoi) :"
+# < /dev/null : sinon ssh lit l'entrée standard et avale la réponse à la question ci-dessous
+# quand elle est fournie par un tube (echo o | …).
 in_prod_db psql -U "$PROD_DB_USER" -d "$PROD_DB_NAME" --no-align --tuples-only \
-    --field-separator=' ' -c "$count_sql" 2>/dev/null | sed 's/^/      /' || true
+    --field-separator=' ' -c "$count_sql" < /dev/null 2>/dev/null | sed 's/^/      /' || true
 
 read -r -p "Remplacer ces tables en production sur $PROD_SSH ? [o/N] " answer
 if [[ "$answer" != "o" && "$answer" != "O" ]]; then
